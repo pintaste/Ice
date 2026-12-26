@@ -111,7 +111,11 @@ final class IceBarColorManager: ObservableObject {
 
         let imageBounds = CGRect(x: 0, y: 0, width: windowImage.width, height: windowImage.height)
         let insetScreenFrame = screen.frame.insetBy(dx: frame.width / 2, dy: 0)
-        let percentage = ((frame.midX - insetScreenFrame.minX) / insetScreenFrame.width).clamped(to: 0...1)
+        let percentage: CGFloat = if insetScreenFrame.width > 0 {
+            ((frame.midX - insetScreenFrame.minX) / insetScreenFrame.width).clamped(to: 0...1)
+        } else {
+            0.5
+        }
         let cropRect = CGRect(x: imageBounds.width * percentage, y: 0, width: 0, height: 1)
             .insetBy(dx: -50, dy: 0)
             .intersection(imageBounds)

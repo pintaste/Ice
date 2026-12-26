@@ -63,7 +63,10 @@ final class ControlItem {
 
     /// The identifier of the control item's window.
     var windowID: CGWindowID? {
-        guard let window else {
+        guard
+            let window,
+            window.windowNumber > 0
+        else {
             return nil
         }
         return CGWindowID(window.windowNumber)
@@ -422,10 +425,11 @@ final class ControlItem {
             return hotkeySettingsManager.hotkey(withAction: action)
         }
 
+        let language = appState.settingsManager.generalSettingsManager.appLanguage
         let menu = NSMenu(title: "Ice")
 
         let settingsItem = NSMenuItem(
-            title: "Ice Settings…",
+            title: language.localized("Ice Settings…"),
             action: #selector(AppDelegate.openSettingsWindow),
             keyEquivalent: ","
         )
@@ -435,7 +439,7 @@ final class ControlItem {
         menu.addItem(.separator())
 
         let searchItem = NSMenuItem(
-            title: "Search Menu Bar Items",
+            title: language.localized("Search Menu Bar Items"),
             action: #selector(showSearchPanel),
             keyEquivalent: ""
         )
@@ -456,13 +460,13 @@ final class ControlItem {
         for name in sectionNames {
             guard
                 let section = appState.menuBarManager.section(withName: name),
-                section.controlItem.isAddedToMenuBar
+                section.isEnabled
             else {
                 // Section doesn't exist, or is disabled.
                 continue
             }
             let item = NSMenuItem(
-                title: "\(section.isHidden ? "Show" : "Hide") the \(name.displayString) Section",
+                title: language.localized(name.menuToggleKey(isHidden: section.isHidden)),
                 action: #selector(toggleMenuBarSection),
                 keyEquivalent: ""
             )
@@ -494,7 +498,7 @@ final class ControlItem {
         menu.addItem(.separator())
 
         let checkForUpdatesItem = NSMenuItem(
-            title: "Check for Updates…",
+            title: language.localized("Check for Updates…"),
             action: #selector(checkForUpdates),
             keyEquivalent: ""
         )
@@ -504,7 +508,7 @@ final class ControlItem {
         menu.addItem(.separator())
 
         let quitItem = NSMenuItem(
-            title: "Quit Ice",
+            title: language.localized("Quit Ice"),
             action: #selector(NSApp.terminate),
             keyEquivalent: "q"
         )

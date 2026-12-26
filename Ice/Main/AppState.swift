@@ -133,21 +133,24 @@ final class AppState: ObservableObject {
             Logger.appState.warning("No settings window!")
         }
 
-        Publishers.Merge(
-            navigationState.$isAppFrontmost,
-            navigationState.$isSettingsPresented
+        Publishers.Merge3(
+            navigationState.$isAppFrontmost.mapToVoid(),
+            navigationState.$isSettingsPresented.mapToVoid(),
+            navigationState.$settingsNavigationIdentifier.mapToVoid()
         )
         .debounce(for: 0.1, scheduler: DispatchQueue.main)
-        .sink { [weak self] shouldUpdate in
+        .sink { [weak self] in
             guard
                 let self,
-                shouldUpdate
+                navigationState.isSettingsPresented ||
+                navigationState.isSearchPresented ||
+                navigationState.isIceBarPresented
             else {
                 return
             }
             Task.detached {
                 if ScreenCapture.cachedCheckPermissions(reset: true) {
-                    await self.imageCache.updateCacheWithoutChecks(sections: MenuBarSection.Name.allCases)
+                    await self.imageCache.updateCache()
                 }
             }
         }

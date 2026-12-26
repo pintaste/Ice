@@ -141,13 +141,16 @@ extension Defaults {
         // MARK: General Settings
 
         case showIceIcon = "ShowIceIcon"
+        case appLanguage = "AppLanguage"
         case iceIcon = "IceIcon"
         case customIceIconIsTemplate = "CustomIceIconIsTemplate"
         case useIceBar = "UseIceBar"
+        case bridgeNotchOverflowToLeftMenuBar = "BridgeNotchOverflowToLeftMenuBar"
         case showOnClick = "ShowOnClick"
         case showOnHover = "ShowOnHover"
         case showOnScroll = "ShowOnScroll"
         case itemSpacingOffset = "ItemSpacingOffset"
+        case menuBarItemSections = "MenuBarItemSections"
         case autoRehide = "AutoRehide"
         case rehideStrategy = "RehideStrategy"
         case rehideInterval = "RehideInterval"
@@ -182,6 +185,8 @@ extension Defaults {
         case hasMigrated0_10_0 = "hasMigrated0_10_0"
         case hasMigrated0_10_1 = "hasMigrated0_10_1"
         case hasMigrated0_11_10 = "hasMigrated0_11_10"
+        case hasMigratedTintAlpha = "hasMigratedTintAlpha"
+        case hasMigratedAppearanceKind = "hasMigratedAppearanceKind"
 
         // MARK: Deprecated
 

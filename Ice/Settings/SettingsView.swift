@@ -6,6 +6,8 @@
 import SwiftUI
 
 struct SettingsView: View {
+    @EnvironmentObject var appState: AppState
+    @EnvironmentObject var generalSettingsManager: GeneralSettingsManager
     @EnvironmentObject var navigationState: AppNavigationState
     @Environment(\.sidebarRowSize) var sidebarRowSize
 
@@ -42,7 +44,12 @@ struct SettingsView: View {
         } detail: {
             detailView
         }
-        .navigationTitle(navigationState.settingsNavigationIdentifier.localized)
+        .navigationTitle(
+            generalSettingsManager.appLanguage.localized(
+                navigationState.settingsNavigationIdentifier.rawValue
+            )
+        )
+        .environment(\.locale, generalSettingsManager.appLanguage.locale)
     }
 
     @ViewBuilder

@@ -3,11 +3,14 @@
 //  Ice
 //
 
+import Cocoa
 import Combine
-import Foundation
 
 @MainActor
 final class GeneralSettingsManager: ObservableObject {
+    /// The display language for the Ice interface.
+    @Published var appLanguage: AppLanguage = .system
+
     /// A Boolean value that indicates whether the Ice icon
     /// should be shown.
     @Published var showIceIcon = true
@@ -26,6 +29,11 @@ final class GeneralSettingsManager: ObservableObject {
     /// A Boolean value that indicates whether to show hidden items
     /// in a separate bar below the menu bar.
     @Published var useIceBar = false
+
+    /// A Boolean value that indicates whether menu bar items occluded by the
+    /// notch should seamlessly appear in the empty menu bar space to the left
+    /// of the notch.
+    @Published var bridgeNotchOverflowToLeftMenuBar = true
 
     /// The location where the Ice Bar appears.
     @Published var iceBarLocation: IceBarLocation = .dynamic
@@ -82,8 +90,15 @@ final class GeneralSettingsManager: ObservableObject {
 
     private func loadInitialState() {
         Defaults.ifPresent(key: .showIceIcon, assign: &showIceIcon)
+        Defaults.ifPresent(key: .appLanguage) { (rawValue: String) in
+            if let language = AppLanguage(rawValue: rawValue) {
+                appLanguage = language
+            }
+        }
+        appLanguage.applyToUserDefaults()
         Defaults.ifPresent(key: .customIceIconIsTemplate, assign: &customIceIconIsTemplate)
         Defaults.ifPresent(key: .useIceBar, assign: &useIceBar)
+        Defaults.ifPresent(key: .bridgeNotchOverflowToLeftMenuBar, assign: &bridgeNotchOverflowToLeftMenuBar)
         Defaults.ifPresent(key: .showOnClick, assign: &showOnClick)
         Defaults.ifPresent(key: .showOnHover, assign: &showOnHover)
         Defaults.ifPresent(key: .showOnScroll, assign: &showOnScroll)
@@ -124,6 +139,18 @@ final class GeneralSettingsManager: ObservableObject {
             }
             .store(in: &c)
 
+        $appLanguage
+            .receive(on: DispatchQueue.main)
+            .sink { [weak appState] language in
+                Defaults.set(language.rawValue, forKey: .appLanguage)
+                language.applyToUserDefaults()
+                if let nav = appState?.navigationState.settingsNavigationIdentifier {
+                    appState?.settingsWindow?.title = language.localized(nav.rawValue)
+                }
+                appState?.permissionsWindow?.title = language.localized(Constants.permissionsWindowTitle)
+            }
+            .store(in: &c)
+
         $iceIcon
             .receive(on: DispatchQueue.main)
             .sink { [weak self] iceIcon in
@@ -153,6 +180,13 @@ final class GeneralSettingsManager: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { useIceBar in
                 Defaults.set(useIceBar, forKey: .useIceBar)
+            }
+            .store(in: &c)
+
+        $bridgeNotchOverflowToLeftMenuBar
+            .receive(on: DispatchQueue.main)
+            .sink { bridge in
+                Defaults.set(bridge, forKey: .bridgeNotchOverflowToLeftMenuBar)
             }
             .store(in: &c)
 

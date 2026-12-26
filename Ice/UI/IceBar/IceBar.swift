@@ -6,6 +6,13 @@
 import Combine
 import SwiftUI
 
+// MARK: - IceBarState
+
+@MainActor
+private final class IceBarState: ObservableObject {
+    @Published var occludedVisibleItems = [MenuBarItem]()
+}
+
 // MARK: - IceBarPanel
 
 final class IceBarPanel: NSPanel {
@@ -13,9 +20,17 @@ final class IceBarPanel: NSPanel {
 
     private(set) var currentSection: MenuBarSection.Name?
 
+    private(set) weak var targetScreen: NSScreen?
+
+    private let barState = IceBarState()
+
     private lazy var colorManager = IceBarColorManager(iceBarPanel: self)
 
     private var cancellables = Set<AnyCancellable>()
+
+    var occludedVisibleItems: [MenuBarItem] {
+        barState.occludedVisibleItems
+    }
 
     init(appState: AppState) {
         super.init(
@@ -30,6 +45,8 @@ final class IceBarPanel: NSPanel {
         self.isMovableByWindowBackground = true
         self.allowsToolTipsWhenApplicationIsInactive = true
         self.isFloatingPanel = true
+        self.hidesOnDeactivate = false
+        self.canHide = false
         self.animationBehavior = .none
         self.backgroundColor = .clear
         self.hasShadow = false
@@ -67,7 +84,9 @@ final class IceBarPanel: NSPanel {
                         // Only continue if the menu bar is automatically hidden, as Ice
                         // can't currently display its menu bar items.
                         appState.menuBarManager.isMenuBarHiddenBySystemUserDefaults,
-                        let info = window.flatMap({ WindowInfo(windowID: CGWindowID($0.windowNumber)) }),
+                        let window,
+                        window.windowNumber > 0,
+                        let info = WindowInfo(windowID: CGWindowID(window.windowNumber)),
                         // Window being offscreen means the menu bar is currently hidden.
                         // Close the bar, as things will start to look weird if we don't.
                         !info.isOnScreen
@@ -86,7 +105,7 @@ final class IceBarPanel: NSPanel {
             .sink { [weak self] _ in
                 guard
                     let self,
-                    let screen
+                    let screen = targetScreen ?? self.screen
                 else {
                     return
                 }
@@ -94,7 +113,31 @@ final class IceBarPanel: NSPanel {
             }
             .store(in: &c)
 
+        appState?.itemManager.$itemCache
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.refreshOccludedVisibleItemsIfNeeded()
+            }
+            .store(in: &c)
+
         cancellables = c
+    }
+
+    func refreshOccludedVisibleItemsIfNeeded() {
+        guard
+            let appState,
+            currentSection == .hidden,
+            let hostScreen = NSScreen.main
+        else {
+            if !barState.occludedVisibleItems.isEmpty {
+                barState.occludedVisibleItems = []
+            }
+            return
+        }
+        let updated = appState.itemManager.occludedVisibleItems(on: hostScreen)
+        if barState.occludedVisibleItems != updated {
+            barState.occludedVisibleItems = updated
+        }
     }
 
     private func updateOrigin(for screen: NSScreen) {
@@ -133,18 +176,43 @@ final class IceBarPanel: NSPanel {
                 let lowerBound = screen.frame.minX
                 let upperBound = screen.frame.maxX - frame.width
 
-                guard
-                    lowerBound <= upperBound,
-                    let section = appState.menuBarManager.section(withName: .visible),
-                    let windowID = section.controlItem.windowID,
-                    // Bridging.getWindowFrame is more reliable than ControlItem.windowFrame,
-                    // i.e. if the control item is offscreen.
-                    let itemFrame = Bridging.getWindowFrame(for: windowID)
-                else {
+                guard lowerBound <= upperBound else {
                     return originForRightOfScreen
                 }
 
-                return CGPoint(x: (itemFrame.midX - frame.width / 2).clamped(to: lowerBound...upperBound), y: originY)
+                let appMenuMaxX = appState.menuBarManager
+                    .getApplicationMenuFrame(for: screen.displayID)?
+                    .maxX
+
+                if
+                    let section = appState.menuBarManager.section(withName: .visible),
+                    section.controlItem.isAddedToMenuBar,
+                    let windowID = section.controlItem.windowID,
+                    let iceItem = MenuBarItem(windowID: windowID),
+                    !screen.isMenuBarItemOccluded(iceItem, applicationMenuMaxX: appMenuMaxX)
+                {
+                    return CGPoint(
+                        x: (iceItem.frame.midX - frame.width / 2).clamped(to: lowerBound...upperBound),
+                        y: originY
+                    )
+                }
+
+                let unoccludedItems = MenuBarItem.getMenuBarItems(
+                    on: screen.displayID,
+                    onScreenOnly: true,
+                    activeSpaceOnly: true
+                ).filter {
+                    !screen.isMenuBarItemOccluded($0, applicationMenuMaxX: appMenuMaxX)
+                }
+
+                if let anchorItem = unoccludedItems.min(by: { $0.frame.minX < $1.frame.minX }) {
+                    return CGPoint(
+                        x: (anchorItem.frame.midX - frame.width / 2).clamped(to: lowerBound...upperBound),
+                        y: originY
+                    )
+                }
+
+                return originForRightOfScreen
             }
         }
 
@@ -159,14 +227,22 @@ final class IceBarPanel: NSPanel {
         // Important that we set the navigation state and current section before updating the cache.
         appState.navigationState.isIceBarPresented = true
         currentSection = section
+        targetScreen = screen
 
         await appState.itemManager.cacheItemsIfNeeded()
+        refreshOccludedVisibleItemsIfNeeded()
 
         if ScreenCapture.cachedCheckPermissions() {
             await appState.imageCache.updateCache()
         }
 
-        contentView = IceBarHostingView(appState: appState, colorManager: colorManager, screen: screen, section: section) { [weak self] in
+        contentView = IceBarHostingView(
+            appState: appState,
+            barState: barState,
+            colorManager: colorManager,
+            screen: screen,
+            section: section
+        ) { [weak self] in
             self?.close()
         }
 
@@ -185,6 +261,8 @@ final class IceBarPanel: NSPanel {
         super.close()
         contentView = nil
         currentSection = nil
+        targetScreen = nil
+        barState.occludedVisibleItems = []
         appState?.navigationState.isIceBarPresented = false
     }
 }
@@ -198,6 +276,7 @@ private final class IceBarHostingView: NSHostingView<AnyView> {
 
     init(
         appState: AppState,
+        barState: IceBarState,
         colorManager: IceBarColorManager,
         screen: NSScreen,
         section: MenuBarSection.Name,
@@ -206,10 +285,12 @@ private final class IceBarHostingView: NSHostingView<AnyView> {
         super.init(
             rootView: IceBarContentView(screen: screen, section: section, closePanel: closePanel)
                 .environmentObject(appState)
+                .environmentObject(barState)
                 .environmentObject(appState.imageCache)
                 .environmentObject(appState.itemManager)
                 .environmentObject(appState.menuBarManager)
                 .environmentObject(colorManager)
+                .environment(\.locale, appState.settingsManager.generalSettingsManager.appLanguage.locale)
                 .erasedToAnyView()
         )
     }
@@ -229,23 +310,141 @@ private final class IceBarHostingView: NSHostingView<AnyView> {
     }
 }
 
+// MARK: - IceBarFlowLayout
+
+private struct IceBarFlowLayout: Layout {
+    struct CacheData {
+        struct PlacedItem {
+            let index: Int
+            let origin: CGPoint
+            let size: CGSize
+        }
+
+        var size = CGSize.zero
+        var items = [PlacedItem]()
+    }
+
+    let maxRowWidth: CGFloat
+    let rowHeight: CGFloat?
+    let horizontalSpacing: CGFloat
+    let verticalSpacing: CGFloat
+
+    private func computeLayout(subviews: Subviews, proposal: ProposedViewSize) -> CacheData {
+        guard !subviews.isEmpty else {
+            return CacheData()
+        }
+
+        let effectiveMaxWidth = max(1, min(proposal.width ?? maxRowWidth, maxRowWidth))
+
+        var placedItems = [CacheData.PlacedItem]()
+        placedItems.reserveCapacity(subviews.count)
+
+        var currentX: CGFloat = 0
+        var currentY: CGFloat = 0
+        var currentRowHeight: CGFloat = 0
+        var maxUsedWidth: CGFloat = 0
+
+        for (index, subview) in subviews.enumerated() {
+            let idealSize = subview.sizeThatFits(.unspecified)
+            let itemWidth = idealSize.width
+            guard itemWidth > 0 else {
+                continue
+            }
+            let itemHeight = rowHeight ?? idealSize.height
+
+            if currentX > 0 && (currentX + horizontalSpacing + itemWidth) > effectiveMaxWidth {
+                currentX = 0
+                currentY += currentRowHeight + verticalSpacing
+                currentRowHeight = 0
+            }
+
+            let originX = currentX
+            placedItems.append(
+                CacheData.PlacedItem(
+                    index: index,
+                    origin: CGPoint(x: originX, y: currentY),
+                    size: CGSize(width: itemWidth, height: itemHeight)
+                )
+            )
+
+            currentX += itemWidth + horizontalSpacing
+            currentRowHeight = max(currentRowHeight, itemHeight)
+            maxUsedWidth = max(maxUsedWidth, originX + itemWidth)
+        }
+
+        let totalHeight = currentY + currentRowHeight
+        return CacheData(
+            size: CGSize(width: maxUsedWidth, height: totalHeight),
+            items: placedItems
+        )
+    }
+
+    func makeCache(subviews: Subviews) -> CacheData {
+        CacheData()
+    }
+
+    func sizeThatFits(
+        proposal: ProposedViewSize,
+        subviews: Subviews,
+        cache: inout CacheData
+    ) -> CGSize {
+        cache = computeLayout(subviews: subviews, proposal: proposal)
+        return cache.size
+    }
+
+    func placeSubviews(
+        in bounds: CGRect,
+        proposal: ProposedViewSize,
+        subviews: Subviews,
+        cache: inout CacheData
+    ) {
+        let layout = computeLayout(subviews: subviews, proposal: proposal)
+        cache = layout
+        for item in layout.items where subviews.indices.contains(item.index) {
+            let point = CGPoint(
+                x: bounds.minX + item.origin.x,
+                y: bounds.minY + item.origin.y
+            )
+            subviews[item.index].place(
+                at: point,
+                anchor: .topLeading,
+                proposal: ProposedViewSize(item.size)
+            )
+        }
+    }
+}
+
 // MARK: - IceBarContentView
 
 private struct IceBarContentView: View {
     @EnvironmentObject var appState: AppState
+    @EnvironmentObject var barState: IceBarState
     @EnvironmentObject var colorManager: IceBarColorManager
     @EnvironmentObject var itemManager: MenuBarItemManager
     @EnvironmentObject var imageCache: MenuBarItemImageCache
     @EnvironmentObject var menuBarManager: MenuBarManager
     @State private var frame = CGRect.zero
-    @State private var scrollIndicatorsFlashTrigger = 0
 
     let screen: NSScreen
     let section: MenuBarSection.Name
     let closePanel: () -> Void
 
+    private let rowVerticalSpacing: CGFloat = 4
+
     private var items: [MenuBarItem] {
-        itemManager.itemCache.managedItems(for: section)
+        let hostScreen = NSScreen.main ?? screen
+        let sectionItems = itemManager.itemCache.managedItems(for: section).filter { item in
+            !itemManager.isItemTemporarilyVisibleOnScreen(item, on: hostScreen)
+        }
+        guard section == .hidden, !barState.occludedVisibleItems.isEmpty else {
+            return sectionItems
+        }
+        let existingInfos = Set(sectionItems.map(\.info))
+        let uniqueOccluded = barState.occludedVisibleItems.filter {
+            !existingInfos.contains($0.info) &&
+            !itemManager.isItemTemporarilyVisibleOnScreen($0, on: hostScreen)
+        }
+        return sectionItems + uniqueOccluded
     }
 
     private var configuration: MenuBarAppearanceConfigurationV2 {
@@ -260,7 +459,7 @@ private struct IceBarContentView: View {
         screen.hasNotch ? 0 : 2
     }
 
-    private var contentHeight: CGFloat? {
+    private var singleRowHeight: CGFloat? {
         guard let menuBarHeight = imageCache.menuBarHeight ?? screen.getMenuBarHeight() else {
             return nil
         }
@@ -270,22 +469,69 @@ private struct IceBarContentView: View {
         return menuBarHeight
     }
 
-    private var clipShape: AnyInsettableShape {
-        if configuration.hasRoundedShape {
-            AnyInsettableShape(Capsule())
-        } else {
-            AnyInsettableShape(RoundedRectangle(cornerRadius: frame.height / 5, style: .continuous))
+    private var maxContentWidth: CGFloat {
+        let screenWidth = screen.frame.width
+        let outerChrome = (horizontalPadding + 5) * 2
+        let available = max(200, screenWidth - 24 - outerChrome)
+        let preferred = min(max(screenWidth * 0.65, 640), 960)
+        return min(available, preferred)
+    }
+
+    private var isMultiRow: Bool {
+        let scale = (imageCache.screen ?? screen).backingScaleFactor
+        guard scale > 0 else {
+            return false
         }
+        var currentX: CGFloat = 0
+        for item in items {
+            guard let cgImage = imageCache.images[item.info] else {
+                continue
+            }
+            let itemWidth = CGFloat(cgImage.width) / scale
+            guard itemWidth > 0 else {
+                continue
+            }
+            if currentX > 0 && (currentX + itemWidth) > maxContentWidth {
+                return true
+            }
+            currentX += itemWidth
+        }
+        return false
+    }
+
+    private var clipShape: AnyInsettableShape {
+        let baseCardHeight = (singleRowHeight ?? 28) + (verticalPadding * 2)
+        if configuration.hasRoundedShape {
+            if isMultiRow {
+                return AnyInsettableShape(
+                    RoundedRectangle(cornerRadius: min(baseCardHeight / 2, 14), style: .continuous)
+                )
+            }
+            return AnyInsettableShape(Capsule())
+        }
+        return AnyInsettableShape(
+            RoundedRectangle(cornerRadius: baseCardHeight / 5, style: .continuous)
+        )
     }
 
     private var shadowOpacity: CGFloat {
         configuration.current.hasShadow ? 0.5 : 0.33
     }
 
+    private var hasImageCacheFailed: Bool {
+        guard ScreenCapture.cachedCheckPermissions() else {
+            return true
+        }
+        guard !items.isEmpty else {
+            return false
+        }
+        return !items.contains { imageCache.images[$0.info] != nil }
+    }
+
     var body: some View {
         ZStack {
             content
-                .frame(height: contentHeight)
+                .frame(minHeight: singleRowHeight)
                 .padding(.horizontal, horizontalPadding)
                 .padding(.vertical, verticalPadding)
                 .layoutBarStyle(appState: appState, averageColorInfo: colorManager.colorInfo)
@@ -301,7 +547,6 @@ private struct IceBarContentView: View {
             }
         }
         .padding(5)
-        .frame(maxWidth: imageCache.screen?.frame.width)
         .fixedSize()
         .onFrameChange(update: $frame)
     }
@@ -326,22 +571,22 @@ private struct IceBarContentView: View {
         } else if menuBarManager.isMenuBarHiddenBySystemUserDefaults {
             Text("Ice cannot display menu bar items for automatically hidden menu bars")
                 .padding(.horizontal, 10)
-        } else if imageCache.cacheFailed(for: section) {
+        } else if hasImageCacheFailed {
             Text("Unable to display menu bar items")
                 .padding(.horizontal, 10)
+        } else if items.isEmpty {
+            Text("No hidden menu bar items")
+                .padding(.horizontal, 10)
         } else {
-            ScrollView(.horizontal) {
-                HStack(spacing: 0) {
-                    ForEach(items, id: \.windowID) { item in
-                        IceBarItemView(item: item, closePanel: closePanel)
-                    }
+            IceBarFlowLayout(
+                maxRowWidth: maxContentWidth,
+                rowHeight: singleRowHeight,
+                horizontalSpacing: 0,
+                verticalSpacing: rowVerticalSpacing
+            ) {
+                ForEach(items, id: \.windowID) { item in
+                    IceBarItemView(item: item, rowHeight: singleRowHeight, closePanel: closePanel)
                 }
-            }
-            .environment(\.isScrollEnabled, frame.width == imageCache.screen?.frame.width)
-            .defaultScrollAnchor(.trailing)
-            .scrollIndicatorsFlash(trigger: scrollIndicatorsFlashTrigger)
-            .task {
-                scrollIndicatorsFlashTrigger += 1
             }
         }
     }
@@ -354,6 +599,7 @@ private struct IceBarItemView: View {
     @EnvironmentObject var itemManager: MenuBarItemManager
 
     let item: MenuBarItem
+    let rowHeight: CGFloat?
     let closePanel: () -> Void
 
     private var leftClickAction: () -> Void {
@@ -399,6 +645,8 @@ private struct IceBarItemView: View {
     var body: some View {
         if let image {
             Image(nsImage: image)
+                .frame(height: rowHeight)
+                .clipped()
                 .contentShape(Rectangle())
                 .overlay {
                     IceBarItemClickView(item: item, leftClickAction: leftClickAction, rightClickAction: rightClickAction)

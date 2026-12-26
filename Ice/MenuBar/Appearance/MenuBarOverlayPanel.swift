@@ -8,7 +8,7 @@ import Combine
 
 // MARK: - Overlay Panel
 
-/// A subclass of `NSPanel` that sits atop the menu bar to alter its appearance.
+/// A subclass of `NSPanel` that sits atop or behind the menu bar to alter its appearance.
 final class MenuBarOverlayPanel: NSPanel {
     /// Flags representing the updatable components of a panel.
     enum UpdateFlag: String, CustomStringConvertible {
@@ -18,24 +18,16 @@ final class MenuBarOverlayPanel: NSPanel {
         var description: String { rawValue }
     }
 
-    /// The kind of validation that occurs before an update.
-    private enum ValidationKind {
-        case showing
-        case updates
+    /// The visual mode the panel is currently rendering in.
+    enum RenderMode: Equatable {
+        case backdrop
+        case topCornersOnly
     }
 
     /// A context that manages panel update tasks.
     private final class UpdateTaskContext {
         private var tasks = [UpdateFlag: Task<Void, any Error>]()
 
-        /// Sets the task for the given update flag.
-        ///
-        /// Setting the task cancels the previous task for the flag, if there is one.
-        ///
-        /// - Parameters:
-        ///   - flag: The update flag to set the task for.
-        ///   - timeout: The timeout of the task.
-        ///   - operation: The operation for the task to perform.
         func setTask(for flag: UpdateFlag, timeout: Duration, operation: @escaping () async throws -> Void) {
             cancelTask(for: flag)
             tasks[flag] = Task.detached(timeout: timeout) {
@@ -43,9 +35,6 @@ final class MenuBarOverlayPanel: NSPanel {
             }
         }
 
-        /// Cancels the task for the given update flag.
-        ///
-        /// - Parameter flag: The update flag to cancel the task for.
         func cancelTask(for flag: UpdateFlag) {
             tasks.removeValue(forKey: flag)?.cancel()
         }
@@ -56,6 +45,9 @@ final class MenuBarOverlayPanel: NSPanel {
 
     /// A Boolean value that indicates whether the user is dragging a menu bar item.
     @Published var isDraggingMenuBarItem = false
+
+    /// The current visual mode the panel is rendering in.
+    @Published private(set) var renderMode: RenderMode = .backdrop
 
     /// Flags representing the components of the panel currently in need of an update.
     @Published private(set) var updateFlags = Set<UpdateFlag>()
@@ -72,6 +64,9 @@ final class MenuBarOverlayPanel: NSPanel {
     /// The context that manages panel update tasks.
     private let updateTaskContext = UpdateTaskContext()
 
+    /// Cached menu bar height for this panel's screen.
+    var cachedMenuBarHeight: CGFloat
+
     /// The shared app state.
     private(set) weak var appState: AppState?
 
@@ -82,6 +77,7 @@ final class MenuBarOverlayPanel: NSPanel {
     init(appState: AppState, owningScreen: NSScreen) {
         self.appState = appState
         self.owningScreen = owningScreen
+        self.cachedMenuBarHeight = owningScreen.getMenuBarHeight() ?? NSStatusBar.system.thickness
         super.init(
             contentRect: .zero,
             styleMask: [.borderless, .fullSizeContentView, .nonactivatingPanel],
@@ -90,27 +86,52 @@ final class MenuBarOverlayPanel: NSPanel {
         )
         self.level = .statusBar
         self.title = "Menu Bar Overlay"
+        self.hidesOnDeactivate = false
+        self.canHide = false
         self.backgroundColor = .clear
         self.hasShadow = false
         self.ignoresMouseEvents = true
-        self.collectionBehavior = [.fullScreenNone, .ignoresCycle, .moveToActiveSpace]
+        self.collectionBehavior = [.ignoresCycle, .canJoinAllSpaces, .stationary, .fullScreenAuxiliary]
         self.contentView = MenuBarOverlayPanelContentView()
+        updateLevel(for: appState.appearanceManager.configuration.current.appearanceKind)
         configureCancellables()
+    }
+
+    private var needsWallpaperCapture: Bool {
+        appState?.appearanceManager.configuration.shapeKind != .none
+    }
+
+    private var activeUpdateFlags: Set<UpdateFlag> {
+        needsWallpaperCapture ? [.applicationMenuFrame, .desktopWallpaper] : [.applicationMenuFrame]
+    }
+
+    func updateLevel(for kind: MenuBarAppearanceKind) {
+        let target: NSWindow.Level = switch kind {
+        case .backdrop: NSWindow.Level(rawValue: NSWindow.Level.statusBar.rawValue - 1)
+        case .none, .tint: .statusBar
+        }
+        if level != target {
+            level = target
+        }
     }
 
     private func configureCancellables() {
         var c = Set<AnyCancellable>()
 
-        // Show the panel on the active space.
         NSWorkspace.shared.notificationCenter
             .publisher(for: NSWorkspace.activeSpaceDidChangeNotification)
-            .debounce(for: 0.1, scheduler: DispatchQueue.main)
+            .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
-                self?.needsShow = true
+                guard let self, updateVisibility() else {
+                    return
+                }
+                insertUpdateFlag(.applicationMenuFrame)
+                if needsWallpaperCapture {
+                    insertUpdateFlag(.desktopWallpaper)
+                }
             }
             .store(in: &c)
 
-        // Update when light/dark mode changes.
         DistributedNotificationCenter.default()
             .publisher(for: DistributedNotificationCenter.interfaceThemeChangedNotification)
             .debounce(for: 0.1, scheduler: DispatchQueue.main)
@@ -118,17 +139,18 @@ final class MenuBarOverlayPanel: NSPanel {
                 guard let self else {
                     return
                 }
-                updateTaskContext.setTask(for: .desktopWallpaper, timeout: .seconds(5)) {
-                    while true {
-                        try Task.checkCancellation()
-                        self.insertUpdateFlag(.desktopWallpaper)
-                        try await Task.sleep(for: .seconds(1))
+                if needsWallpaperCapture {
+                    updateTaskContext.setTask(for: .desktopWallpaper, timeout: .seconds(5)) {
+                        while true {
+                            try Task.checkCancellation()
+                            self.insertUpdateFlag(.desktopWallpaper)
+                            try await Task.sleep(for: .seconds(1))
+                        }
                     }
                 }
             }
             .store(in: &c)
 
-        // Update application menu frame when the menu bar owning or frontmost app changes.
         Publishers.Merge(
             NSWorkspace.shared.publisher(for: \.menuBarOwningApplication, options: .old)
                 .combineLatest(NSWorkspace.shared.publisher(for: \.menuBarOwningApplication, options: .new))
@@ -141,7 +163,8 @@ final class MenuBarOverlayPanel: NSPanel {
         .sink { [weak self] _ in
             guard
                 let self,
-                let appState
+                let appState,
+                updateVisibility()
             else {
                 return
             }
@@ -151,7 +174,7 @@ final class MenuBarOverlayPanel: NSPanel {
                 while true {
                     try Task.checkCancellation()
                     guard
-                        let latestFrame = appState.menuBarManager.getApplicationMenuFrame(for: displayID),
+                        let latestFrame = await appState.menuBarManager.getApplicationMenuFrame(for: displayID),
                         latestFrame != self.applicationMenuFrame
                     else {
                         if hasDoneInitialUpdate {
@@ -174,27 +197,58 @@ final class MenuBarOverlayPanel: NSPanel {
         }
         .store(in: &c)
 
-        // Special cases for when the user drags an app onto or clicks into another space.
+        Publishers.Merge(
+            NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification),
+            NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)
+        )
+        .receive(on: DispatchQueue.main)
+        .sink { [weak self] _ in
+            guard let self, updateVisibility() else {
+                return
+            }
+            orderForCurrentLevel()
+        }
+        .store(in: &c)
+
         Publishers.Merge(
             publisher(for: \.isOnActiveSpace)
                 .receive(on: DispatchQueue.main)
+                .filter { $0 }
                 .mapToVoid(),
-            UniversalEventMonitor.publisher(for: .leftMouseUp)
-                .filter { [weak self] _ in self?.isOnActiveSpace ?? false }
+            UniversalEventMonitor
+                .publisher(for: .leftMouseDown)
                 .mapToVoid()
         )
         .debounce(for: 0.05, scheduler: DispatchQueue.main)
         .sink { [weak self] in
-            self?.insertUpdateFlag(.applicationMenuFrame)
+            guard let self, updateVisibility() else {
+                return
+            }
+            insertUpdateFlag(.applicationMenuFrame)
         }
         .store(in: &c)
 
-        // Continually update the desktop wallpaper. Ideally, we would set up an observer
-        // for a wallpaper change notification, but macOS doesn't post one anymore.
+        NotificationCenter.default
+            .publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .debounce(for: 0.1, scheduler: DispatchQueue.main)
+            .sink { [weak self] _ in
+                guard let self else {
+                    return
+                }
+                if let height = owningScreen.getMenuBarHeight(), height > 0 {
+                    cachedMenuBarHeight = height
+                }
+                updateVisibility()
+            }
+            .store(in: &c)
+
         Timer.publish(every: 5, on: .main, in: .default)
             .autoconnect()
             .sink { [weak self] _ in
-                self?.insertUpdateFlag(.desktopWallpaper)
+                guard let self, needsWallpaperCapture else {
+                    return
+                }
+                insertUpdateFlag(.desktopWallpaper)
             }
             .store(in: &c)
 
@@ -214,21 +268,21 @@ final class MenuBarOverlayPanel: NSPanel {
                 defer {
                     self.needsShow = false
                 }
-                show()
+                updateVisibility()
             }
             .store(in: &c)
 
         $updateFlags
+            .debounce(for: 0.05, scheduler: DispatchQueue.main)
             .sink { [weak self] flags in
                 guard let self, !flags.isEmpty else {
                     return
                 }
-                Task {
-                    // Must be run async, or this will not remove the flags.
+                defer {
                     self.updateFlags.removeAll()
                 }
                 let windows = WindowInfo.getOnScreenWindows()
-                guard let owningDisplay = self.validate(for: .updates, with: windows) else {
+                guard let owningDisplay = validate(with: windows) else {
                     return
                 }
                 performUpdates(for: flags, windows: windows, display: owningDisplay)
@@ -237,62 +291,177 @@ final class MenuBarOverlayPanel: NSPanel {
 
         if let appState {
             appState.menuBarManager.$isMenuBarHiddenBySystem
-                .sink { [weak self] isHidden in
-                    self?.alphaValue = isHidden ? 0 : 1
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in
+                    self?.updateVisibility()
                 }
                 .store(in: &c)
+
+            appState.menuBarManager.$isMenuBarHiddenBySystemPresentationOptions
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in
+                    self?.updateVisibility()
+                }
+                .store(in: &c)
+
+            appState.$isActiveSpaceFullscreen
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in
+                    self?.updateVisibility()
+                }
+                .store(in: &c)
+
+            appState.appearanceManager.$configuration
+                .map { $0.current.appearanceKind }
+                .removeDuplicates()
+                .sink { [weak self] kind in
+                    self?.updateLevel(for: kind)
+                }
+                .store(in: &c)
+
+            for section in appState.menuBarManager.sections {
+                section.controlItem.$windowFrame
+                    .receive(on: DispatchQueue.main)
+                    .sink { [weak self] _ in
+                        self?.insertUpdateFlag(.applicationMenuFrame)
+                    }
+                    .store(in: &c)
+            }
         }
 
         cancellables = c
     }
 
-    /// Inserts the given update flag into the panel's current list of update flags.
     private func insertUpdateFlag(_ flag: UpdateFlag) {
         updateFlags.insert(flag)
     }
 
-    /// Performs validation for the given validation kind. Returns the panel's
-    /// owning display if successful. Returns `nil` on failure.
-    private func validate(for kind: ValidationKind, with windows: [WindowInfo]) -> CGDirectDisplayID? {
-        lazy var actionMessage = switch kind {
-        case .showing: "Preventing overlay panel from showing."
-        case .updates: "Preventing overlay panel from updating."
+    @discardableResult
+    private func updateVisibility() -> Bool {
+        guard
+            let appState,
+            !appState.isPreview,
+            appState.appearanceManager.overlayPanels.contains(self)
+        else {
+            return false
         }
+
+        let isMenuBarHidden = appState.menuBarManager.isMenuBarHiddenBySystem(on: owningScreen)
+        let isFullscreen = appState.menuBarManager.isSpaceFullscreen(on: owningScreen)
+        let info = appState.appearanceManager.configuration.effectiveScreenShapeInfo(for: owningScreen)
+        let cornerRadius = hasActiveRoundedTopScreenCorners() ? info.cornerRadius : 0
+
+        if owningScreen.hasNotch {
+            renderMode = .backdrop
+            if isMenuBarHidden {
+                alphaValue = 0
+                updateFlags.removeAll()
+                orderOut(nil)
+                return false
+            }
+            applyBackdropFrame(cornerExtension: cornerRadius)
+            orderForCurrentLevel()
+            alphaValue = 1
+            updateFlags = activeUpdateFlags
+            return true
+        }
+
+        let canShowFullscreenCorners = !isFullscreen || info.showInFullscreen
+        let shouldShowCornersOnly = isMenuBarHidden && cornerRadius > 0 && canShowFullscreenCorners
+
+        if isMenuBarHidden {
+            if shouldShowCornersOnly {
+                renderMode = .topCornersOnly
+                applyCornersOnlyFrame(cornerExtension: cornerRadius)
+                orderFrontRegardless()
+                alphaValue = 1
+                updateFlags.removeAll()
+                contentView?.needsDisplay = true
+                return true
+            }
+            renderMode = .backdrop
+            orderOut(nil)
+            return false
+        }
+
+        renderMode = .backdrop
+        applyBackdropFrame(cornerExtension: cornerRadius)
+        orderForCurrentLevel()
+        alphaValue = 1
+        updateFlags = activeUpdateFlags
+        return true
+    }
+
+    private func orderForCurrentLevel() {
+        guard
+            level.rawValue < NSWindow.Level.statusBar.rawValue,
+            let menuBarWindow = WindowInfo.getMenuBarWindow(for: owningScreen.displayID)
+        else {
+            orderFrontRegardless()
+            return
+        }
+        order(.below, relativeTo: Int(menuBarWindow.windowID))
+    }
+
+    private func applyBackdropFrame(cornerExtension: CGFloat) {
+        let menuBarHeight = cachedMenuBarHeight
+        let newFrame = CGRect(
+            x: owningScreen.frame.minX,
+            y: (owningScreen.frame.maxY - menuBarHeight) - 5 - cornerExtension,
+            width: owningScreen.frame.width,
+            height: menuBarHeight + 5 + cornerExtension
+        )
+        if frame != newFrame {
+            setFrame(newFrame, display: false)
+        }
+    }
+
+    private func applyCornersOnlyFrame(cornerExtension: CGFloat) {
+        let newFrame = CGRect(
+            x: owningScreen.frame.minX,
+            y: owningScreen.frame.maxY - cornerExtension,
+            width: owningScreen.frame.width,
+            height: cornerExtension
+        )
+        if frame != newFrame {
+            setFrame(newFrame, display: false)
+        }
+    }
+
+    private func hasActiveRoundedTopScreenCorners() -> Bool {
+        guard let appearanceManager = appState?.appearanceManager else {
+            return false
+        }
+        return appearanceManager.hasActiveRoundedTopScreenCorners(
+            for: owningScreen,
+            in: appearanceManager.configuration
+        )
+    }
+
+    private func validate(with windows: [WindowInfo]) -> CGDirectDisplayID? {
         guard let appState else {
-            Logger.overlayPanel.debug("No app state. \(actionMessage)")
             return nil
         }
-        guard !appState.menuBarManager.isMenuBarHiddenBySystemUserDefaults else {
-            Logger.overlayPanel.debug("Menu bar is hidden by system. \(actionMessage)")
-            return nil
-        }
-        guard !appState.isActiveSpaceFullscreen else {
-            Logger.overlayPanel.debug("Active space is fullscreen. \(actionMessage)")
+        guard renderMode == .backdrop else {
             return nil
         }
         let owningDisplay = owningScreen.displayID
         guard appState.menuBarManager.hasValidMenuBar(in: windows, for: owningDisplay) else {
-            Logger.overlayPanel.debug("No valid menu bar found. \(actionMessage)")
             return nil
         }
         return owningDisplay
     }
 
-    /// Stores the frame of the menu bar's application menu.
     private func updateApplicationMenuFrame(for display: CGDirectDisplayID) {
-        guard
-            let menuBarManager = appState?.menuBarManager,
-            !menuBarManager.isMenuBarHiddenBySystem
-        else {
+        guard let menuBarManager = appState?.menuBarManager else {
             return
         }
         applicationMenuFrame = menuBarManager.getApplicationMenuFrame(for: display)
     }
 
-    /// Stores the area of the desktop wallpaper that is under the menu bar
-    /// of the given display.
     private func updateDesktopWallpaper(for display: CGDirectDisplayID, with windows: [WindowInfo]) {
         guard
+            needsWallpaperCapture,
             let wallpaperWindow = WindowInfo.getWallpaperWindow(from: windows, for: display),
             let menuBarWindow = WindowInfo.getMenuBarWindow(from: windows, for: display)
         else {
@@ -304,7 +473,6 @@ final class MenuBarOverlayPanel: NSPanel {
         }
     }
 
-    /// Updates the panel to prepare for display.
     private func performUpdates(for flags: Set<UpdateFlag>, windows: [WindowInfo], display: CGDirectDisplayID) {
         if flags.contains(.applicationMenuFrame) {
             updateApplicationMenuFrame(for: display)
@@ -314,480 +482,7 @@ final class MenuBarOverlayPanel: NSPanel {
         }
     }
 
-    /// Shows the panel.
-    private func show() {
-        guard
-            let appState,
-            !appState.isPreview
-        else {
-            return
-        }
-
-        guard appState.appearanceManager.overlayPanels.contains(self) else {
-            Logger.overlayPanel.warning("Overlay panel \(self) not retained")
-            return
-        }
-
-        guard let menuBarHeight = owningScreen.getMenuBarHeight() else {
-            return
-        }
-
-        let newFrame = CGRect(
-            x: owningScreen.frame.minX,
-            y: (owningScreen.frame.maxY - menuBarHeight) - 5,
-            width: owningScreen.frame.width,
-            height: menuBarHeight + 5
-        )
-
-        alphaValue = 0
-        setFrame(newFrame, display: false)
-        orderFrontRegardless()
-
-        updateFlags = [.applicationMenuFrame, .desktopWallpaper]
-
-        if !appState.menuBarManager.isMenuBarHiddenBySystem {
-            animator().alphaValue = 1
-        }
-    }
-
     override func isAccessibilityElement() -> Bool {
-        return false
+        false
     }
-}
-
-// MARK: - Content View
-
-private final class MenuBarOverlayPanelContentView: NSView {
-    @Published private var fullConfiguration: MenuBarAppearanceConfigurationV2 = .defaultConfiguration
-
-    @Published private var previewConfiguration: MenuBarAppearancePartialConfiguration?
-
-    private var cancellables = Set<AnyCancellable>()
-
-    /// The overlay panel that contains the content view.
-    private var overlayPanel: MenuBarOverlayPanel? {
-        window as? MenuBarOverlayPanel
-    }
-
-    /// The currently displayed configuration.
-    private var configuration: MenuBarAppearancePartialConfiguration {
-        previewConfiguration ?? fullConfiguration.current
-    }
-
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        configureCancellables()
-    }
-
-    private func configureCancellables() {
-        var c = Set<AnyCancellable>()
-
-        if let overlayPanel {
-            if let appState = overlayPanel.appState {
-                appState.appearanceManager.$configuration
-                    .removeDuplicates()
-                    .assign(to: &$fullConfiguration)
-
-                appState.appearanceManager.$previewConfiguration
-                    .removeDuplicates()
-                    .assign(to: &$previewConfiguration)
-
-                for section in appState.menuBarManager.sections {
-                    // Redraw whenever the window frame of a control item changes.
-                    //
-                    // - NOTE: A previous attempt was made to redraw the view when the
-                    //   section's `isHidden` property was changed. This would be semantically
-                    //   ideal, but the property sometimes changes before the menu bar items
-                    //   are actually updated on-screen. Since the view's drawing process relies
-                    //   on getting an accurate position of each menu bar item, we need to use
-                    //   something that publishes its changes only after the items are updated.
-                    section.controlItem.$windowFrame
-                        .receive(on: DispatchQueue.main)
-                        .sink { [weak self] _ in
-                            self?.needsDisplay = true
-                        }
-                        .store(in: &c)
-
-                    // Redraw whenever the visibility of a control item changes.
-                    //
-                    // - NOTE: If the "ShowSectionDividers" setting is disabled, the window
-                    //   frame does not update when the section is hidden or shown, but the
-                    //   visibility does. We observe both to ensure the update occurs.
-                    section.controlItem.$isVisible
-                        .receive(on: DispatchQueue.main)
-                        .sink { [weak self] _ in
-                            self?.needsDisplay = true
-                        }
-                        .store(in: &c)
-                }
-            }
-
-            // Fade out whenever a menu bar item is being dragged.
-            overlayPanel.$isDraggingMenuBarItem
-                .removeDuplicates()
-                .sink { [weak self] isDragging in
-                    if isDragging {
-                        self?.animator().alphaValue = 0
-                    } else {
-                        self?.animator().alphaValue = 1
-                    }
-                }
-                .store(in: &c)
-            // Redraw whenever the application menu frame changes.
-            overlayPanel.$applicationMenuFrame
-                .sink { [weak self] _ in
-                    self?.needsDisplay = true
-                }
-                .store(in: &c)
-            // Redraw whenever the desktop wallpaper changes.
-            overlayPanel.$desktopWallpaper
-                .sink { [weak self] _ in
-                    self?.needsDisplay = true
-                }
-                .store(in: &c)
-        }
-
-        // Redraw whenever the configurations change.
-        $fullConfiguration.mapToVoid()
-            .merge(with: $previewConfiguration.mapToVoid())
-            .sink { [weak self] _ in
-                self?.needsDisplay = true
-            }
-            .store(in: &c)
-
-        cancellables = c
-    }
-
-    /// Returns a path in the given rectangle, with the given end caps,
-    /// and inset by the given amounts.
-    private func shapePath(in rect: CGRect, leadingEndCap: MenuBarEndCap, trailingEndCap: MenuBarEndCap, screen: NSScreen) -> NSBezierPath {
-        let insetRect: CGRect = if !screen.hasNotch {
-            switch (leadingEndCap, trailingEndCap) {
-            case (.square, .square):
-                CGRect(x: rect.origin.x, y: rect.origin.y + 1, width: rect.width, height: rect.height - 2)
-            case (.square, .round):
-                CGRect(x: rect.origin.x, y: rect.origin.y + 1, width: rect.width - 1, height: rect.height - 2)
-            case (.round, .square):
-                CGRect(x: rect.origin.x + 1, y: rect.origin.y + 1, width: rect.width - 1, height: rect.height - 2)
-            case (.round, .round):
-                CGRect(x: rect.origin.x + 1, y: rect.origin.y + 1, width: rect.width - 2, height: rect.height - 2)
-            }
-        } else {
-            rect
-        }
-
-        let shapeBounds = CGRect(
-            x: insetRect.minX + insetRect.height / 2,
-            y: insetRect.minY,
-            width: insetRect.width - insetRect.height,
-            height: insetRect.height
-        )
-        let leadingEndCapBounds = CGRect(
-            x: insetRect.minX,
-            y: insetRect.minY,
-            width: insetRect.height,
-            height: insetRect.height
-        )
-        let trailingEndCapBounds = CGRect(
-            x: insetRect.maxX - insetRect.height,
-            y: insetRect.minY,
-            width: insetRect.height,
-            height: insetRect.height
-        )
-
-        var path = NSBezierPath(rect: shapeBounds)
-
-        path = switch leadingEndCap {
-        case .square: path.union(NSBezierPath(rect: leadingEndCapBounds))
-        case .round: path.union(NSBezierPath(ovalIn: leadingEndCapBounds))
-        }
-
-        path = switch trailingEndCap {
-        case .square: path.union(NSBezierPath(rect: trailingEndCapBounds))
-        case .round: path.union(NSBezierPath(ovalIn: trailingEndCapBounds))
-        }
-
-        return path
-    }
-
-    /// Returns a path for the ``MenuBarShapeKind/full`` shape kind.
-    private func pathForFullShape(in rect: CGRect, info: MenuBarFullShapeInfo, isInset: Bool, screen: NSScreen) -> NSBezierPath {
-        guard let appearanceManager = overlayPanel?.appState?.appearanceManager else {
-            return NSBezierPath()
-        }
-        var rect = rect
-        let shouldInset = isInset && screen.hasNotch
-        if shouldInset {
-            rect = rect.insetBy(dx: 0, dy: appearanceManager.menuBarInsetAmount)
-            if info.leadingEndCap == .round {
-                rect.origin.x += appearanceManager.menuBarInsetAmount
-                rect.size.width -= appearanceManager.menuBarInsetAmount
-            }
-            if info.trailingEndCap == .round {
-                rect.size.width -= appearanceManager.menuBarInsetAmount
-            }
-        }
-        return shapePath(
-            in: rect,
-            leadingEndCap: info.leadingEndCap,
-            trailingEndCap: info.trailingEndCap,
-            screen: screen
-        )
-    }
-
-    /// Returns a path for the ``MenuBarShapeKind/split`` shape kind.
-    private func pathForSplitShape(in rect: CGRect, info: MenuBarSplitShapeInfo, isInset: Bool, screen: NSScreen) -> NSBezierPath {
-        guard let appearanceManager = overlayPanel?.appState?.appearanceManager else {
-            return NSBezierPath()
-        }
-        var rect = rect
-        let shouldInset = isInset && screen.hasNotch
-        if shouldInset {
-            rect = rect.insetBy(dx: 0, dy: appearanceManager.menuBarInsetAmount)
-            if info.leading.leadingEndCap == .round {
-                rect.origin.x += appearanceManager.menuBarInsetAmount
-                rect.size.width -= appearanceManager.menuBarInsetAmount
-            }
-            if info.trailing.trailingEndCap == .round {
-                rect.size.width -= appearanceManager.menuBarInsetAmount
-            }
-        }
-        let leadingPathBounds: CGRect = {
-            guard
-                var maxX = overlayPanel?.applicationMenuFrame?.width,
-                maxX > 0
-            else {
-                return .zero
-            }
-            if shouldInset {
-                maxX += 10
-                if info.leading.leadingEndCap == .square {
-                    maxX += appearanceManager.menuBarInsetAmount
-                }
-            } else {
-                maxX += 20
-            }
-            return CGRect(x: rect.minX, y: rect.minY, width: maxX, height: rect.height)
-        }()
-        let trailingPathBounds: CGRect = {
-            let items = MenuBarItem.getMenuBarItems(on: screen.displayID, onScreenOnly: true, activeSpaceOnly: false)
-            guard !items.isEmpty else {
-                return .zero
-            }
-            let totalWidth = items.reduce(into: 0) { width, item in
-                width += item.frame.width
-            }
-            var position = rect.maxX - totalWidth
-            if shouldInset {
-                position += 4
-                if info.trailing.trailingEndCap == .square {
-                    position -= appearanceManager.menuBarInsetAmount
-                }
-            } else {
-                position -= 7
-            }
-            return CGRect(x: position, y: rect.minY, width: rect.maxX - position, height: rect.height)
-        }()
-
-        if leadingPathBounds == .zero || trailingPathBounds == .zero || leadingPathBounds.intersects(trailingPathBounds) {
-            return shapePath(
-                in: rect,
-                leadingEndCap: info.leading.leadingEndCap,
-                trailingEndCap: info.trailing.trailingEndCap,
-                screen: screen
-            )
-        } else {
-            let leadingPath = shapePath(
-                in: leadingPathBounds,
-                leadingEndCap: info.leading.leadingEndCap,
-                trailingEndCap: info.leading.trailingEndCap,
-                screen: screen
-            )
-            let trailingPath = shapePath(
-                in: trailingPathBounds,
-                leadingEndCap: info.trailing.leadingEndCap,
-                trailingEndCap: info.trailing.trailingEndCap,
-                screen: screen
-            )
-            let path = NSBezierPath()
-            path.append(leadingPath)
-            path.append(trailingPath)
-            return path
-        }
-    }
-
-    /// Returns the bounds that the view's drawn content can occupy.
-    private func getDrawableBounds() -> CGRect {
-        return CGRect(
-            x: bounds.origin.x,
-            y: bounds.origin.y + 5,
-            width: bounds.width,
-            height: bounds.height - 5
-        )
-    }
-
-    /// Draws the tint defined by the given configuration in the given rectangle.
-    private func drawTint(in rect: CGRect) {
-        switch configuration.tintKind {
-        case .none:
-            break
-        case .solid:
-            if let tintColor = NSColor(cgColor: configuration.tintColor)?.withAlphaComponent(0.2) {
-                tintColor.setFill()
-                rect.fill()
-            }
-        case .gradient:
-            if let tintGradient = configuration.tintGradient.withAlphaComponent(0.2).nsGradient {
-                tintGradient.draw(in: rect, angle: 0)
-            }
-        }
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        guard
-            let overlayPanel,
-            let context = NSGraphicsContext.current
-        else {
-            return
-        }
-
-        let drawableBounds = getDrawableBounds()
-
-        let shapePath = switch fullConfiguration.shapeKind {
-        case .none:
-            NSBezierPath(rect: drawableBounds)
-        case .full:
-            pathForFullShape(
-                in: drawableBounds,
-                info: fullConfiguration.fullShapeInfo,
-                isInset: fullConfiguration.isInset,
-                screen: overlayPanel.owningScreen
-            )
-        case .split:
-            pathForSplitShape(
-                in: drawableBounds,
-                info: fullConfiguration.splitShapeInfo,
-                isInset: fullConfiguration.isInset,
-                screen: overlayPanel.owningScreen
-            )
-        }
-
-        var hasBorder = false
-
-        switch fullConfiguration.shapeKind {
-        case .none:
-            if configuration.hasShadow {
-                let gradient = NSGradient(
-                    colors: [
-                        NSColor(white: 0.0, alpha: 0.0),
-                        NSColor(white: 0.0, alpha: 0.2),
-                    ]
-                )
-                let shadowBounds = CGRect(
-                    x: bounds.minX,
-                    y: bounds.minY,
-                    width: bounds.width,
-                    height: 5
-                )
-                gradient?.draw(in: shadowBounds, angle: 90)
-            }
-
-            drawTint(in: drawableBounds)
-
-            if configuration.hasBorder {
-                let borderBounds = CGRect(
-                    x: bounds.minX,
-                    y: bounds.minY + 5,
-                    width: bounds.width,
-                    height: configuration.borderWidth
-                )
-                NSColor(cgColor: configuration.borderColor)?.setFill()
-                NSBezierPath(rect: borderBounds).fill()
-            }
-        case .full, .split:
-            if let desktopWallpaper = overlayPanel.desktopWallpaper {
-                context.saveGraphicsState()
-                defer {
-                    context.restoreGraphicsState()
-                }
-
-                let invertedClipPath = NSBezierPath(rect: drawableBounds)
-                invertedClipPath.append(shapePath.reversed)
-                invertedClipPath.setClip()
-
-                context.cgContext.draw(desktopWallpaper, in: drawableBounds)
-            }
-
-            if configuration.hasShadow {
-                context.saveGraphicsState()
-                defer {
-                    context.restoreGraphicsState()
-                }
-
-                let shadowClipPath = NSBezierPath(rect: bounds)
-                shadowClipPath.append(shapePath.reversed)
-                shadowClipPath.setClip()
-
-                shapePath.drawShadow(color: .black.withAlphaComponent(0.5), radius: 5)
-            }
-
-            if configuration.hasBorder {
-                hasBorder = true
-            }
-
-            do {
-                context.saveGraphicsState()
-                defer {
-                    context.restoreGraphicsState()
-                }
-
-                shapePath.setClip()
-
-                drawTint(in: drawableBounds)
-            }
-
-            if
-                hasBorder,
-                let borderColor = NSColor(cgColor: configuration.borderColor)
-            {
-                context.saveGraphicsState()
-                defer {
-                    context.restoreGraphicsState()
-                }
-
-                let borderPath = switch fullConfiguration.shapeKind {
-                case .none:
-                    NSBezierPath(rect: drawableBounds)
-                case .full:
-                    pathForFullShape(
-                        in: drawableBounds,
-                        info: fullConfiguration.fullShapeInfo,
-                        isInset: fullConfiguration.isInset,
-                        screen: overlayPanel.owningScreen
-                    )
-                case .split:
-                    pathForSplitShape(
-                        in: drawableBounds,
-                        info: fullConfiguration.splitShapeInfo,
-                        isInset: fullConfiguration.isInset,
-                        screen: overlayPanel.owningScreen
-                    )
-                }
-
-                // HACK: Insetting a path to get an "inside" stroke is surprisingly
-                // difficult. We can fake the correct line width by doubling it, as
-                // anything outside the shape path will be clipped.
-                borderPath.lineWidth = configuration.borderWidth * 2
-                borderPath.setClip()
-
-                borderColor.setStroke()
-                borderPath.stroke()
-            }
-        }
-    }
-}
-
-// MARK: - Logger
-private extension Logger {
-    static let overlayPanel = Logger(category: "MenuBarOverlayPanel")
 }

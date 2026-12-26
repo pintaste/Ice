@@ -191,10 +191,14 @@ final class MenuBarItemImageCache: ObservableObject {
 
     /// Updates the cache for the given sections, without checking whether caching is necessary.
     func updateCacheWithoutChecks(sections: [MenuBarSection.Name]) async {
-        guard
-            let appState,
-            let screen = NSScreen.main
-        else {
+        guard let appState else {
+            return
+        }
+        // Status bar item windows on the active space always reside on NSScreen.main.
+        let hostScreen: NSScreen? = await MainActor.run {
+            NSScreen.main
+        }
+        guard let screen = hostScreen else {
             return
         }
 
@@ -212,12 +216,17 @@ final class MenuBarItemImageCache: ObservableObject {
             newImages.merge(sectionImages) { (_, new) in new }
         }
 
-        await MainActor.run { [newImages] in
-            images.merge(newImages) { (_, new) in new }
+        let capturedMenuBarHeight = screen.getMenuBarHeight()
+        let validInfos = await MainActor.run {
+            Set(appState.itemManager.itemCache.allItems.map(\.info))
         }
 
-        self.screen = screen
-        self.menuBarHeight = screen.getMenuBarHeight()
+        await MainActor.run { [newImages, validInfos] in
+            self.screen = screen
+            self.menuBarHeight = capturedMenuBarHeight
+            images = images.filter { validInfos.contains($0.key) }
+            images.merge(newImages) { (_, new) in new }
+        }
     }
 
     /// Updates the cache for the given sections, if necessary.
@@ -275,6 +284,15 @@ final class MenuBarItemImageCache: ObservableObject {
             let section = await appState.menuBarManager.iceBarPanel.currentSection
         {
             sectionsNeedingDisplay.append(section)
+            if section == .hidden {
+                let hasOccludedVisible = await MainActor.run {
+                    appState.menuBarManager.iceBarPanel.refreshOccludedVisibleItemsIfNeeded()
+                    return !appState.menuBarManager.iceBarPanel.occludedVisibleItems.isEmpty
+                }
+                if hasOccludedVisible {
+                    sectionsNeedingDisplay.append(.visible)
+                }
+            }
         }
 
         await updateCache(sections: sectionsNeedingDisplay)

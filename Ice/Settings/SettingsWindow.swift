@@ -23,6 +23,7 @@ struct SettingsWindow: Scene {
         .windowResizability(.contentSize)
         .defaultSize(width: 900, height: 625)
         .environmentObject(appState)
+        .environmentObject(appState.settingsManager.generalSettingsManager)
         .environmentObject(appState.navigationState)
     }
 }

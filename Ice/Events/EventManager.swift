@@ -15,6 +15,9 @@ final class EventManager {
     /// Storage for internal observers.
     private var cancellables = Set<AnyCancellable>()
 
+    /// Tracks whether an active Command+drag of a menu bar item occurred.
+    private var isCommandDraggingMenuBarItem = false
+
     // MARK: Monitors
 
     /// Monitor for mouse down events.
@@ -26,6 +29,13 @@ final class EventManager {
         }
         switch event.type {
         case .leftMouseDown:
+            if
+                event.modifierFlags.contains(.command),
+                isMouseInsideMenuBar,
+                let location = event.cgEvent?.location
+            {
+                appState?.itemManager.beginSectionDrag(at: location)
+            }
             handleShowOnClick()
             handleSmartRehide(with: event)
         case .rightMouseDown:
@@ -192,8 +202,11 @@ extension EventManager {
             }
         }
 
-        // Make sure clicking the Ice Bar doesn't trigger rehide.
-        guard event.window !== appState.menuBarManager.iceBarPanel else {
+        // Make sure clicking the Ice Bar or Notch Overflow Bar doesn't trigger rehide.
+        guard
+            event.window !== appState.menuBarManager.iceBarPanel,
+            event.window !== appState.menuBarManager.notchOverflowPanel
+        else {
             return
         }
 
@@ -305,6 +318,8 @@ extension EventManager {
     // MARK: Handle Left Mouse Up
 
     private func handleLeftMouseUp() {
+        appState?.itemManager.endSectionDrag(didDrag: isCommandDraggingMenuBarItem)
+        isCommandDraggingMenuBarItem = false
         guard let appearanceManager = appState?.appearanceManager else {
             return
         }
@@ -321,6 +336,8 @@ extension EventManager {
         else {
             return
         }
+
+        isCommandDraggingMenuBarItem = true
 
         // Notify each overlay panel that a menu bar item is being dragged.
         appState.appearanceManager.setIsDraggingMenuBarItem(true)
@@ -516,7 +533,24 @@ extension EventManager {
         isMouseInsideMenuBar &&
         !isMouseInsideApplicationMenu &&
         !isMouseInsideMenuBarItem &&
-        !isMouseInsideNotch
+        !isMouseInsideNotch &&
+        !isMouseInsideNotchOverflowBar
+    }
+
+    /// A Boolean value that indicates whether the mouse pointer is within
+    /// the bounds of the Notch Overflow Bar panel.
+    var isMouseInsideNotchOverflowBar: Bool {
+        guard
+            let appState,
+            let mouseLocation = MouseCursor.locationAppKit
+        else {
+            return false
+        }
+        let panel = appState.menuBarManager.notchOverflowPanel
+        guard panel.isVisible else {
+            return false
+        }
+        return panel.frame.insetBy(dx: -4, dy: -2).contains(mouseLocation)
     }
 
     /// A Boolean value that indicates whether the mouse pointer is within

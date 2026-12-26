@@ -33,11 +33,14 @@ struct AboutSettingsPane: View {
     }
 
     private var lastUpdateCheckString: String {
+        let language = appState.settingsManager.generalSettingsManager.appLanguage
         if let date = updatesManager.lastUpdateCheckDate {
-            date.formatted(date: .abbreviated, time: .standard)
-        } else {
-            "Never"
+            return date.formatted(
+                Date.FormatStyle(date: .abbreviated, time: .standard)
+                    .locale(language.locale)
+            )
         }
+        return language.localized("Never")
     }
 
     var body: some View {

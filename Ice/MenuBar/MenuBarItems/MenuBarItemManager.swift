@@ -68,7 +68,7 @@ final class MenuBarItemManager: ObservableObject {
     }
 
     /// Context for a temporarily shown menu bar item.
-    private struct TempShownItemContext {
+    struct TempShownItemContext {
         /// The information associated with the item.
         let info: MenuBarItemInfo
 
@@ -104,10 +104,26 @@ final class MenuBarItemManager: ObservableObject {
     private var cancellables = Set<AnyCancellable>()
 
     /// Cached window identifiers for the most recent items.
-    private var cachedItemWindowIDs = [CGWindowID]()
+    var cachedItemWindowIDs = [CGWindowID]()
+
+    /// Remembered section placements keyed by stable item info description.
+    var rememberedSections = (Defaults.dictionary(forKey: .menuBarItemSections) as? [String: String] ?? [:])
+        .compactMapValues(MenuBarSection.Name.init(rawValue:))
+
+    /// Tracks window IDs whose remembered section has already been verified/restored.
+    var checkedSectionWindows = [String: CGWindowID]()
+
+    /// Re-entrancy guard for remembered-section move/restore operations.
+    var isPerformingSectionMove = false
+
+    /// Tracks an in-progress user Command+drag in the menu bar.
+    var draggedSectionItem: (item: MenuBarItem, section: MenuBarSection.Name)?
+
+    /// Indicates that a user Command+drag is settling before recording its new section.
+    var isFinishingSectionDrag = false
 
     /// Context values for the current temporarily shown items.
-    private var tempShownItemContexts = [TempShownItemContext]()
+    private(set) var tempShownItemContexts = [TempShownItemContext]()
 
     /// A timer that determines when to rehide the temporarily shown items.
     private var tempShownItemsTimer: Timer?
@@ -123,7 +139,7 @@ final class MenuBarItemManager: ObservableObject {
     private var itemMoveCount = 0
 
     /// A Boolean value that indicates whether a mouse button is down.
-    private var isMouseButtonDown = false
+    private(set) var isMouseButtonDown = false
 
     /// Event type mask for tracking mouse events.
     private let mouseTrackingMask: NSEvent.EventTypeMask = [
@@ -313,6 +329,11 @@ extension MenuBarItemManager {
     /// Caches the current menu bar items if needed, ensuring that the control
     /// items are in the correct order.
     func cacheItemsIfNeeded() async {
+        guard draggedSectionItem == nil, !isFinishingSectionDrag else {
+            logSkippingCache(reason: "a user section drag is in progress")
+            return
+        }
+
         do {
             try await waitForItemsToStopMoving(timeout: .seconds(1))
         } catch is TaskTimeoutError {
@@ -352,11 +373,30 @@ extension MenuBarItemManager {
                     alwaysHiddenControlItem: alwaysHiddenControlItem
                 )
             }
-            uncheckedCacheItems(
+            let restored = await restoreRememberedSections(
                 hiddenControlItem: hiddenControlItem,
                 alwaysHiddenControlItem: alwaysHiddenControlItem,
                 otherItems: items
             )
+            if restored {
+                var refreshedItems = MenuBarItem.getMenuBarItems(onScreenOnly: false, activeSpaceOnly: true)
+                let refreshedHidden = refreshedItems.firstIndex(matching: .hiddenControlItem).map { refreshedItems.remove(at: $0) }
+                let refreshedAlwaysHidden = refreshedItems.firstIndex(matching: .alwaysHiddenControlItem).map { refreshedItems.remove(at: $0) }
+                if let refreshedHidden {
+                    uncheckedCacheItems(
+                        hiddenControlItem: refreshedHidden,
+                        alwaysHiddenControlItem: refreshedAlwaysHidden,
+                        otherItems: refreshedItems
+                    )
+                }
+                appState?.menuBarManager.notchOverflowPanel.scheduleRefresh()
+            } else {
+                uncheckedCacheItems(
+                    hiddenControlItem: hiddenControlItem,
+                    alwaysHiddenControlItem: alwaysHiddenControlItem,
+                    otherItems: items
+                )
+            }
         } catch {
             Logger.itemManager.error("Error enforcing control item order: \(error)")
             Logger.itemManager.debug("Clearing menu bar item cache")
@@ -623,7 +663,7 @@ extension MenuBarItemManager {
     /// Returns the target item for the given destination.
     ///
     /// - Parameter destination: The destination to get the target item from.
-    private func getTargetItem(for destination: MoveDestination) -> MenuBarItem {
+    func getTargetItem(for destination: MoveDestination) -> MenuBarItem {
         switch destination {
         case .leftOfItem(let targetItem), .rightOfItem(let targetItem): targetItem
         }
@@ -1298,9 +1338,18 @@ extension MenuBarItemManager {
     ///     clicked once movement is finished.
     ///   - mouseButton: The mouse button of the click.
     func tempShowItem(_ item: MenuBarItem, clickWhenFinished: Bool, mouseButton: CGMouseButton) {
+        guard
+            let appState,
+            let screen = NSScreen.main
+        else {
+            return
+        }
+
+        let applicationMenuFrame = appState.menuBarManager.getApplicationMenuFrame(for: screen.displayID)
+
         if
             let latest = MenuBarItem(windowID: item.windowID),
-            latest.isOnScreen
+            !screen.isMenuBarItemOccluded(latest, applicationMenuMaxX: applicationMenuFrame?.maxX)
         {
             if clickWhenFinished {
                 Task {
@@ -1314,11 +1363,7 @@ extension MenuBarItemManager {
             return
         }
 
-        guard
-            let appState,
-            let screen = NSScreen.main,
-            let applicationMenuFrame = appState.menuBarManager.getApplicationMenuFrame(for: screen.displayID)
-        else {
+        guard applicationMenuFrame != nil || screen.auxiliaryTopRightArea != nil else {
             Logger.itemManager.warning("No application menu frame, so not showing \(item.logString)")
             return
         }
@@ -1334,23 +1379,39 @@ extension MenuBarItemManager {
 
         // Remove all items up to the hidden control item.
         items.trimPrefix { $0.info != .hiddenControlItem }
-        // Remove the hidden control item.
-        items.removeFirst()
-        // Remove all offscreen items.
-        items.trimPrefix { !$0.isOnScreen }
+        if !items.isEmpty {
+            // Remove the hidden control item.
+            items.removeFirst()
+        }
+        // Exclude the item itself in case it belongs to the visible section.
+        items.removeAll { $0.info == item.info }
+        // Remove all offscreen or notch-occluded items.
+        items.trimPrefix {
+            screen.isMenuBarItemOccluded($0, applicationMenuMaxX: applicationMenuFrame?.maxX)
+        }
 
+        // Keep movable items plus at most the leftmost immovable system item,
+        // avoiding drops between locked system items such as Control Center and Clock.
+        let leftmostImmovableInfo = items.first { !$0.isMovable }?.info
+        items.removeAll { !$0.isMovable && $0.info != leftmostImmovableInfo }
+
+        let appMenuMaxX = applicationMenuFrame?.maxX ?? screen.frame.minX
         let maxX = if let rightArea = screen.auxiliaryTopRightArea {
-            max(rightArea.minX + 20, applicationMenuFrame.maxX)
+            max(rightArea.minX + 20, appMenuMaxX)
         } else {
-            applicationMenuFrame.maxX
+            appMenuMaxX
         }
 
         // Remove items until we have enough room to show this item.
         items.trimPrefix { $0.frame.minX - item.frame.width <= maxX }
 
         guard let targetItem = items.first else {
+            let language = appState.settingsManager.generalSettingsManager.appLanguage
             let alert = NSAlert()
-            alert.messageText = "Not enough room to show \"\(item.displayName)\""
+            alert.messageText = String(
+                format: language.localized("Not enough room to show \"%@\""),
+                item.displayName
+            )
             alert.runModal()
             return
         }
@@ -1361,6 +1422,7 @@ extension MenuBarItemManager {
             if clickWhenFinished {
                 do {
                     try await slowMove(item: item, to: .leftOfItem(targetItem))
+                    appState.menuBarManager.notchOverflowPanel.scheduleRefresh(initialDelayMs: 0)
                     try await click(item: item, with: mouseButton)
                 } catch {
                     Logger.itemManager.error("ERROR: \(error)")
@@ -1368,6 +1430,7 @@ extension MenuBarItemManager {
             } else {
                 do {
                     try await move(item: item, to: .leftOfItem(targetItem))
+                    appState.menuBarManager.notchOverflowPanel.scheduleRefresh(initialDelayMs: 0)
                 } catch {
                     Logger.itemManager.error("ERROR: \(error)")
                 }
@@ -1390,6 +1453,7 @@ extension MenuBarItemManager {
                 shownInterfaceWindow: shownInterfaceWindow
             )
             tempShownItemContexts.append(context)
+            appState.menuBarManager.notchOverflowPanel.scheduleRefresh()
             runTempShownItemTimer(for: appState.settingsManager.advancedSettingsManager.tempShowInterval)
         }
     }
@@ -1451,6 +1515,7 @@ extension MenuBarItemManager {
             Logger.itemManager.warning("Some items failed to rehide")
             runTempShownItemTimer(for: 3)
         }
+        appState?.menuBarManager.notchOverflowPanel.scheduleRefresh()
     }
 
     /// Removes a temporarily shown item from the cache.
@@ -1458,6 +1523,129 @@ extension MenuBarItemManager {
     /// This ensures that the item will _not_ be returned to its previous location.
     func removeTempShownItemFromCache(with info: MenuBarItemInfo) {
         tempShownItemContexts.removeAll { $0.info == info }
+    }
+
+    /// Returns a Boolean value that indicates whether the given item is currently
+    /// temporarily shown and unoccluded in the menu bar on the given screen.
+    func isItemTemporarilyVisibleOnScreen(_ item: MenuBarItem, on screen: NSScreen) -> Bool {
+        guard tempShownItemContexts.contains(where: { $0.info == item.info }) else {
+            return false
+        }
+        guard let liveItem = MenuBarItem(windowID: item.windowID) else {
+            return false
+        }
+        let appMenuMaxX = appState?.menuBarManager
+            .getApplicationMenuFrame(for: screen.displayID)?
+            .maxX
+        return !screen.isMenuBarItemOccluded(liveItem, applicationMenuMaxX: appMenuMaxX)
+    }
+
+    /// Returns the managed menu bar items from currently visible/expanded sections
+    /// that are occluded by the notch (or clipped offscreen by the notch) on the
+    /// given screen, along with a flag indicating whether WindowServer is still
+    /// settling a control-item spacer transition.
+    func notchOverflowItems(on screen: NSScreen, allowUnsettled: Bool = false) -> (items: [MenuBarItem], needsRetry: Bool) {
+        guard
+            let appState,
+            screen.hasNotch,
+            let rightArea = screen.auxiliaryTopRightArea
+        else {
+            return ([], false)
+        }
+
+        var liveItems = MenuBarItem.getMenuBarItems(on: nil, onScreenOnly: false, activeSpaceOnly: true)
+
+        let hiddenControlItem = liveItems.firstIndex(matching: .hiddenControlItem).map { liveItems.remove(at: $0) }
+        let alwaysHiddenControlItem = liveItems.firstIndex(matching: .alwaysHiddenControlItem).map { liveItems.remove(at: $0) }
+
+        guard let hiddenControlItem else {
+            return ([], false)
+        }
+
+        let hiddenSection = appState.menuBarManager.section(withName: .hidden)
+        let alwaysHiddenSection = appState.menuBarManager.section(withName: .alwaysHidden)
+
+        let isHiddenExpanded = hiddenSection?.controlItem.state == .showItems
+        let isAlwaysHiddenEnabled = alwaysHiddenSection?.isEnabled == true
+        let isAlwaysHiddenExpanded = isAlwaysHiddenEnabled && alwaysHiddenSection?.controlItem.state == .showItems
+
+        // Wait briefly for WindowServer to collapse or expand the 10,000pt spacer
+        // so we never flash items that are about to appear natively on the right of the notch.
+        if !allowUnsettled {
+            if isHiddenExpanded && hiddenControlItem.frame.width > 100 {
+                return ([], true)
+            }
+            if !isHiddenExpanded && hiddenControlItem.frame.width < 100 {
+                return ([], true)
+            }
+            if isAlwaysHiddenExpanded, let alwaysHiddenControlItem, alwaysHiddenControlItem.frame.width > 100 {
+                return ([], true)
+            }
+        }
+
+        let displayMinY = CGDisplayBounds(screen.displayID).minY
+        let predicates = Predicates.sectionPredicates(
+            hiddenControlItem: hiddenControlItem,
+            alwaysHiddenControlItem: alwaysHiddenControlItem
+        )
+
+        var result = [MenuBarItem]()
+        for item in liveItems {
+            guard abs(item.frame.minY - displayMinY) <= 2 else {
+                continue
+            }
+            guard item.canBeHidden else {
+                continue
+            }
+            if item.owningApplication == .current {
+                continue
+            }
+
+            let isInActiveSection: Bool = if predicates.isInVisibleSection(item) {
+                true
+            } else if predicates.isInHiddenSection(item) {
+                isHiddenExpanded
+            } else if predicates.isInAlwaysHiddenSection(item) {
+                isAlwaysHiddenExpanded
+            } else {
+                false
+            }
+
+            guard isInActiveSection else {
+                continue
+            }
+
+            let isOccludedByNotch = !item.isOnScreen || item.frame.minX < (rightArea.minX - 2)
+            if isOccludedByNotch {
+                result.append(item)
+            }
+        }
+
+        return (result.sortedByOrderInMenuBar(), false)
+    }
+
+    /// Returns the managed items in the visible section that are currently
+    /// occluded on the given screen (for example, pushed behind the notch or
+    /// clipped offscreen when too many visible items are present).
+    func occludedVisibleItems(on screen: NSScreen) -> [MenuBarItem] {
+        let candidates = itemCache.managedItems(for: .visible).filter { item in
+            item.info != .iceIcon &&
+            !tempShownItemContexts.contains { $0.info == item.info }
+        }
+        guard !candidates.isEmpty else {
+            return []
+        }
+        let applicationMenuMaxX = appState?.menuBarManager
+            .getApplicationMenuFrame(for: screen.displayID)?
+            .maxX
+        return candidates.compactMap { cachedItem -> MenuBarItem? in
+            let liveItem = MenuBarItem(windowID: cachedItem.windowID) ?? cachedItem
+            guard screen.isMenuBarItemOccluded(liveItem, applicationMenuMaxX: applicationMenuMaxX) else {
+                return nil
+            }
+            return liveItem
+        }
+        .sortedByOrderInMenuBar()
     }
 }
 
@@ -1665,7 +1853,7 @@ private extension CGEvent {
 
 // MARK: - Logger
 
-private extension Logger {
+extension Logger {
     /// The logger to use for the menu bar item manager.
     static let itemManager = Logger(category: "MenuBarItemManager")
 }

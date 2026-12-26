@@ -152,10 +152,12 @@ private final class MenuBarSearchHostingView: NSHostingView<AnyView> {
         appState: AppState,
         panel: MenuBarSearchPanel
     ) {
+        let locale = appState.settingsManager.generalSettingsManager.appLanguage.locale
         super.init(
             rootView: MenuBarSearchContentView(closePanel: { [weak panel] in panel?.close() })
                 .environmentObject(appState.itemManager)
                 .environmentObject(appState.imageCache)
+                .environment(\.locale, locale)
                 .erasedToAnyView()
         )
     }
@@ -260,7 +262,7 @@ private struct MenuBarSearchContentView: View {
             }
 
             let headerItem = ListItem.header(id: .header(section)) {
-                Text(section.displayString)
+                Text(section.localizedKey)
                     .fontWeight(.semibold)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)

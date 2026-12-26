@@ -22,6 +22,10 @@ final class MenuBarManager: ObservableObject {
     /// according to a value stored in UserDefaults.
     @Published private(set) var isMenuBarHiddenBySystemUserDefaults = false
 
+    /// A Boolean value that indicates whether system presentation options are
+    /// currently hiding the menu bar, such as during Mission Control/Expose.
+    @Published private(set) var isMenuBarHiddenBySystemPresentationOptions = false
+
     /// The shared app state.
     private weak var appState: AppState?
 
@@ -29,7 +33,7 @@ final class MenuBarManager: ObservableObject {
     private var cancellables = Set<AnyCancellable>()
 
     /// A Boolean value that indicates whether the application menus are hidden.
-    private var isHidingApplicationMenus = false
+    private(set) var isHidingApplicationMenus = false
 
     /// The managed sections in the menu bar.
     private(set) var sections = [MenuBarSection]()
@@ -37,18 +41,29 @@ final class MenuBarManager: ObservableObject {
     /// The panel that contains the Ice Bar interface.
     let iceBarPanel: IceBarPanel
 
+    /// The panel that bridges notch-occluded items to the left of the notch.
+    let notchOverflowPanel: NotchOverflowBarPanel
+
     /// The panel that contains the menu bar search interface.
     let searchPanel: MenuBarSearchPanel
+
+    /// Global defaults keys used by System Settings' menu bar auto-hide setting.
+    private enum SystemMenuBarDefaultsKey {
+        static let autoHideOnDesktop = "_HIHideMenuBar"
+        static let visibleInFullscreen = "AppleMenuBarVisibleInFullscreen"
+    }
 
     /// A Boolean value that indicates whether the manager can update its stored
     /// information for the menu bar's average color.
     private var canUpdateAverageColorInfo: Bool {
-        appState?.settingsWindow?.isVisible == true
+        appState?.settingsWindow?.isVisible == true &&
+        appState?.navigationState.settingsNavigationIdentifier == .menuBarLayout
     }
 
     /// Initializes a new menu bar manager instance.
     init(appState: AppState) {
         self.iceBarPanel = IceBarPanel(appState: appState)
+        self.notchOverflowPanel = NotchOverflowBarPanel(appState: appState)
         self.searchPanel = MenuBarSearchPanel(appState: appState)
         self.appState = appState
     }
@@ -58,6 +73,7 @@ final class MenuBarManager: ObservableObject {
         initializeSections()
         configureCancellables()
         iceBarPanel.performSetup()
+        notchOverflowPanel.performSetup()
     }
 
     /// Performs the initial setup of the menu bar manager's sections.
@@ -84,14 +100,27 @@ final class MenuBarManager: ObservableObject {
     private func configureCancellables() {
         var c = Set<AnyCancellable>()
 
+        refreshSystemMenuBarHiddenState()
+        refreshSystemPresentationOptions(NSApp.currentSystemPresentationOptions)
+
         NSApp.publisher(for: \.currentSystemPresentationOptions)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] options in
-                guard let self else {
-                    return
-                }
-                let hidden = options.contains(.hideMenuBar) || options.contains(.autoHideMenuBar)
-                isMenuBarHiddenBySystem = hidden
+                self?.refreshSystemPresentationOptions(options)
+            }
+            .store(in: &c)
+
+        appState?.$isActiveSpaceFullscreen
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.refreshSystemMenuBarHiddenState()
+            }
+            .store(in: &c)
+
+        NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.refreshSystemMenuBarHiddenState()
             }
             .store(in: &c)
 
@@ -104,13 +133,7 @@ final class MenuBarManager: ObservableObject {
                 .removeDuplicates()
                 .receive(on: DispatchQueue.main)
                 .sink { [weak self] _ in
-                    guard
-                        let self,
-                        let isMenuBarHidden = Defaults.globalDomain["_HIHideMenuBar"] as? Bool
-                    else {
-                        return
-                    }
-                    isMenuBarHiddenBySystemUserDefaults = isMenuBarHidden
+                    self?.refreshSystemMenuBarHiddenState()
                 }
                 .store(in: &c)
         }
@@ -135,6 +158,13 @@ final class MenuBarManager: ObservableObject {
             .store(in: &c)
 
         appState?.settingsWindow?.publisher(for: \.isVisible)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.updateAverageColorInfo()
+            }
+            .store(in: &c)
+
+        appState?.navigationState.$settingsNavigationIdentifier
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 self?.updateAverageColorInfo()
@@ -175,6 +205,14 @@ final class MenuBarManager: ObservableObject {
 
                 if sections.contains(where: { $0.controlItem.state == .showItems }) {
                     guard let screen = NSScreen.main else {
+                        return
+                    }
+
+                    // On notched displays using the left-of-notch overflow bridge,
+                    // NotchOverflowBarPanel hides application menus only if the left
+                    // menu bar space is too narrow to fit the overflow items.
+                    let general = appState.settingsManager.generalSettingsManager
+                    if screen.hasNotch && general.bridgeNotchOverflowToLeftMenuBar && !general.useIceBar {
                         return
                     }
 
@@ -221,6 +259,85 @@ final class MenuBarManager: ObservableObject {
             .store(in: &c)
 
         cancellables = c
+    }
+
+    /// Refreshes the system menu bar hidden state for the active space.
+    private func refreshSystemMenuBarHiddenState() {
+        let isMenuBarHiddenOnDesktop = self.isMenuBarHiddenOnDesktop
+        let isActiveSpaceFullscreen = appState?.isActiveSpaceFullscreen
+            ?? Bridging.isSpaceFullscreen(Bridging.activeSpaceID)
+        let isMenuBarHiddenInActiveSpace = isActiveSpaceFullscreen
+            ? isMenuBarHiddenInFullscreen
+            : isMenuBarHiddenOnDesktop
+        let isMenuBarHidden = isMenuBarHiddenInActiveSpace
+            || isMenuBarHiddenBySystemPresentationOptions
+
+        if isMenuBarHiddenBySystemUserDefaults != isMenuBarHiddenOnDesktop {
+            isMenuBarHiddenBySystemUserDefaults = isMenuBarHiddenOnDesktop
+        }
+        if isMenuBarHiddenBySystem != isMenuBarHidden {
+            isMenuBarHiddenBySystem = isMenuBarHidden
+        }
+    }
+
+    /// Refreshes the transient presentation-options hidden state.
+    private func refreshSystemPresentationOptions(_ options: NSApplication.PresentationOptions) {
+        let isMenuBarHidden = options.contains(.hideMenuBar) || options.contains(.autoHideMenuBar)
+        if isMenuBarHiddenBySystemPresentationOptions != isMenuBarHidden {
+            isMenuBarHiddenBySystemPresentationOptions = isMenuBarHidden
+        }
+        refreshSystemMenuBarHiddenState()
+    }
+
+    /// Returns whether the menu bar should be treated as hidden by the system
+    /// on the given screen's current space.
+    func isMenuBarHiddenBySystem(on screen: NSScreen) -> Bool {
+        if isMenuBarHiddenBySystemPresentationOptions {
+            return true
+        }
+        let isFullscreen = isSpaceFullscreen(on: screen)
+        return isFullscreen ? isMenuBarHiddenInFullscreen : isMenuBarHiddenOnDesktop
+    }
+
+    /// Returns whether the given screen is currently showing a fullscreen space.
+    func isSpaceFullscreen(on screen: NSScreen) -> Bool {
+        Bridging.isCurrentSpaceFullscreen(forDisplayWithIdentifier: screen.stableIdentifier)
+            ?? appState?.isActiveSpaceFullscreen
+            ?? Bridging.isSpaceFullscreen(Bridging.activeSpaceID)
+    }
+
+    private var isMenuBarHiddenOnDesktop: Bool {
+        globalBool(
+            forKey: SystemMenuBarDefaultsKey.autoHideOnDesktop,
+            defaultValue: false
+        )
+    }
+
+    private var isMenuBarHiddenInFullscreen: Bool {
+        !globalBool(
+            forKey: SystemMenuBarDefaultsKey.visibleInFullscreen,
+            defaultValue: false
+        )
+    }
+
+    private func globalBool(forKey key: String, defaultValue: Bool) -> Bool {
+        switch Defaults.globalDomain[key] {
+        case let value as Bool:
+            return value
+        case let value as NSNumber:
+            return value.boolValue
+        case let value as String:
+            switch value.lowercased() {
+            case "1", "true", "yes":
+                return true
+            case "0", "false", "no":
+                return false
+            default:
+                return defaultValue
+            }
+        default:
+            return defaultValue
+        }
     }
 
     /// Updates the ``averageColorInfo`` property with the current average color
@@ -327,10 +444,11 @@ final class MenuBarManager: ObservableObject {
 
     /// Shows the right-click menu.
     func showRightClickMenu(at point: CGPoint) {
+        let language = appState?.settingsManager.generalSettingsManager.appLanguage ?? .system
         let menu = NSMenu(title: "Ice")
 
         let editItem = NSMenuItem(
-            title: "Edit Menu Bar Appearance…",
+            title: language.localized("Edit Menu Bar Appearance…"),
             action: #selector(showAppearanceEditorPopover),
             keyEquivalent: ""
         )
@@ -340,7 +458,7 @@ final class MenuBarManager: ObservableObject {
         menu.addItem(.separator())
 
         let settingsItem = NSMenuItem(
-            title: "Ice Settings…",
+            title: language.localized("Ice Settings…"),
             action: #selector(AppDelegate.openSettingsWindow),
             keyEquivalent: ","
         )

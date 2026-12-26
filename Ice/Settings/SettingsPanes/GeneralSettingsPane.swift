@@ -18,10 +18,6 @@ struct GeneralSettingsPane: View {
         appState.settingsManager.generalSettingsManager
     }
 
-    private var itemSpacingOffset: LocalizedStringKey {
-        localizedOffsetString(for: manager.itemSpacingOffset)
-    }
-
     private func localizedOffsetString(for offset: CGFloat) -> LocalizedStringKey {
         switch offset {
         case -16:
@@ -35,13 +31,8 @@ struct GeneralSettingsPane: View {
         }
     }
 
-    private var rehideIntervalKey: LocalizedStringKey {
-        let formatted = manager.rehideInterval.formatted()
-        if manager.rehideInterval == 1 {
-            return LocalizedStringKey(formatted + " second")
-        } else {
-            return LocalizedStringKey(formatted + " seconds")
-        }
+    private var rehideIntervalText: String {
+        manager.appLanguage.formattedSeconds(manager.rehideInterval)
     }
 
     private var hasSpacingSliderValueChanged: Bool {
@@ -56,6 +47,7 @@ struct GeneralSettingsPane: View {
         IceForm {
             IceSection {
                 launchAtLogin
+                languagePicker
             }
             IceSection {
                 iceIconOptions
@@ -85,13 +77,25 @@ struct GeneralSettingsPane: View {
 
     @ViewBuilder
     private var launchAtLogin: some View {
-        LaunchAtLogin.Toggle()
+        LaunchAtLogin.Toggle {
+            Text("Launch at login")
+        }
+    }
+
+    @ViewBuilder
+    private var languagePicker: some View {
+        IcePicker("Language", selection: manager.bindings.appLanguage) {
+            ForEach(AppLanguage.allCases) { language in
+                Text(language.displayName).tag(language)
+            }
+        }
+        .annotation("Choose the display language for Ice")
     }
 
     @ViewBuilder
     private func menuItem(for imageSet: ControlItemImageSet) -> some View {
         Label {
-            Text(imageSet.name.rawValue)
+            Text(imageSet.name.localized)
         } icon: {
             if let nsImage = imageSet.hidden.nsImage(for: appState) {
                 switch imageSet.name {
@@ -178,6 +182,8 @@ struct GeneralSettingsPane: View {
         useIceBar
         if manager.useIceBar {
             iceBarLocationPicker
+        } else {
+            bridgeNotchOverflowToggle
         }
     }
 
@@ -185,6 +191,12 @@ struct GeneralSettingsPane: View {
     private var useIceBar: some View {
         Toggle("Use Ice Bar", isOn: manager.bindings.useIceBar)
             .annotation("Show hidden menu bar items in a separate bar below the menu bar")
+    }
+
+    @ViewBuilder
+    private var bridgeNotchOverflowToggle: some View {
+        Toggle("Bridge notch-occluded items to left of notch", isOn: manager.bindings.bridgeNotchOverflowToLeftMenuBar)
+            .annotation("Display menu bar items blocked by the camera notch flush inside the empty menu bar space on the left")
     }
 
     @ViewBuilder
@@ -310,7 +322,7 @@ struct GeneralSettingsPane: View {
                 VStack {
                     rehideStrategyPicker
                     IceSlider(
-                        rehideIntervalKey,
+                        LocalizedStringKey(rehideIntervalText),
                         value: manager.bindings.rehideInterval,
                         in: 0...30,
                         step: 1

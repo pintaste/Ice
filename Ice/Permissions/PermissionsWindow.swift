@@ -21,5 +21,6 @@ struct PermissionsWindow: Scene {
         .windowResizability(.contentSize)
         .windowStyle(.hiddenTitleBar)
         .environmentObject(appState.permissionsManager)
+        .environmentObject(appState.settingsManager.generalSettingsManager)
     }
 }

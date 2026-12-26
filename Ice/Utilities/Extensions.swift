@@ -453,10 +453,63 @@ extension NSScreen {
         )
     }
 
+    /// The horizontal X range occupied by the screen's notch, if it has one.
+    ///
+    /// Horizontal X coordinates match between AppKit and CoreGraphics screen coordinates.
+    var notchHorizontalRange: ClosedRange<CGFloat>? {
+        guard
+            hasNotch,
+            let auxiliaryTopLeftArea,
+            let auxiliaryTopRightArea,
+            auxiliaryTopLeftArea.maxX <= auxiliaryTopRightArea.minX
+        else {
+            return nil
+        }
+        return auxiliaryTopLeftArea.maxX...auxiliaryTopRightArea.minX
+    }
+
+    /// Returns a Boolean value that indicates whether the given menu bar item is
+    /// occluded on this screen (offscreen, outside horizontal screen bounds, behind
+    /// the physical notch, or overlapping the active application menu).
+    func isMenuBarItemOccluded(_ item: MenuBarItem, applicationMenuMaxX: CGFloat? = nil) -> Bool {
+        guard
+            item.isOnScreen,
+            item.frame.width > 0
+        else {
+            return true
+        }
+        if item.frame.minX < frame.minX || item.frame.maxX > frame.maxX {
+            return true
+        }
+        if
+            let notchRange = notchHorizontalRange,
+            item.frame.minX < notchRange.upperBound,
+            item.frame.maxX > notchRange.lowerBound
+        {
+            return true
+        }
+        if
+            let applicationMenuMaxX,
+            item.frame.minX < applicationMenuMaxX
+        {
+            return true
+        }
+        return false
+    }
+
     /// Returns the height of the menu bar on this screen.
     func getMenuBarHeight() -> CGFloat? {
         let menuBarWindow = WindowInfo.getMenuBarWindow(for: displayID)
         return menuBarWindow?.frame.height
+    }
+
+    /// A stable identifier derived from the screen's display UUID, suitable
+    /// for persisting per-display settings across reboots and reconnections.
+    var stableIdentifier: String? {
+        guard let uuid = CGDisplayCreateUUIDFromDisplayID(displayID)?.takeRetainedValue() else {
+            return nil
+        }
+        return CFUUIDCreateString(nil, uuid) as String
     }
 }
 

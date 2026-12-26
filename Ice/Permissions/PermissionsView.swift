@@ -7,6 +7,7 @@ import SwiftUI
 
 struct PermissionsView: View {
     @EnvironmentObject var permissionsManager: PermissionsManager
+    @EnvironmentObject var generalSettingsManager: GeneralSettingsManager
     @Environment(\.openWindow) private var openWindow
 
     private var continueButtonText: LocalizedStringKey {
@@ -38,6 +39,7 @@ struct PermissionsView: View {
         }
         .padding(.horizontal)
         .fixedSize()
+        .environment(\.locale, generalSettingsManager.appLanguage.locale)
         .readWindow { window in
             guard let window else {
                 return
@@ -134,7 +136,7 @@ struct PermissionsView: View {
     private func permissionBox(_ permission: Permission) -> some View {
         IceSection {
             VStack(spacing: 10) {
-                Text(permission.title)
+                Text(LocalizedStringKey(permission.title))
                     .font(.title)
                     .underline()
 
@@ -147,7 +149,7 @@ struct PermissionsView: View {
                         ForEach(permission.details, id: \.self) { detail in
                             HStack {
                                 Text("•").bold()
-                                Text(detail)
+                                Text(LocalizedStringKey(detail))
                             }
                         }
                     }

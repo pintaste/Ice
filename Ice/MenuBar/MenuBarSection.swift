@@ -4,12 +4,13 @@
 //
 
 import Cocoa
+import SwiftUI
 
 /// A representation of a section in a menu bar.
 @MainActor
 final class MenuBarSection {
     /// The name of a menu bar section.
-    enum Name: CaseIterable {
+    enum Name: String, CaseIterable {
         case visible
         case hidden
         case alwaysHidden
@@ -20,6 +21,32 @@ final class MenuBarSection {
             case .visible: "Visible"
             case .hidden: "Hidden"
             case .alwaysHidden: "Always-Hidden"
+            }
+        }
+
+        /// Localized key for the section name.
+        var localizedKey: LocalizedStringKey {
+            LocalizedStringKey(displayString)
+        }
+
+        /// Localized key for the section header in layout settings.
+        var sectionHeaderKey: LocalizedStringKey {
+            switch self {
+            case .visible: "Visible Section"
+            case .hidden: "Hidden Section"
+            case .alwaysHidden: "Always-Hidden Section"
+            }
+        }
+
+        /// Localized key for toggling the section in AppKit menus.
+        func menuToggleKey(isHidden: Bool) -> String {
+            switch self {
+            case .visible:
+                return isHidden ? "Show the Visible Section" : "Hide the Visible Section"
+            case .hidden:
+                return isHidden ? "Show the Hidden Section" : "Hide the Hidden Section"
+            case .alwaysHidden:
+                return isHidden ? "Show the Always-Hidden Section" : "Hide the Always-Hidden Section"
             }
         }
 
@@ -135,9 +162,8 @@ final class MenuBarSection {
         else {
             return
         }
-        guard controlItem.isAddedToMenuBar else {
+        guard isEnabled else {
             // The section is disabled.
-            // TODO: Can we use isEnabled for this check?
             return
         }
         switch name {

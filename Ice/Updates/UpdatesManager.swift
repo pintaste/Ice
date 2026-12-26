@@ -76,8 +76,9 @@ final class UpdatesManager: NSObject, ObservableObject {
     @objc func checkForUpdates() {
         #if DEBUG
         // Checking for updates hangs in debug mode.
+        let language = appState?.settingsManager.generalSettingsManager.appLanguage ?? .system
         let alert = NSAlert()
-        alert.messageText = "Checking for updates is not supported in debug mode."
+        alert.messageText = language.localized("Checking for updates is not supported in debug mode.")
         alert.runModal()
         #else
         guard let appState else {
@@ -125,10 +126,14 @@ extension UpdatesManager: @preconcurrency SPUStandardUserDriverDelegate {
             return
         }
         if !state.userInitiated {
+            let language = appState.settingsManager.generalSettingsManager.appLanguage
             appState.userNotificationManager.addRequest(
                 with: .updateCheck,
-                title: "A new update is available",
-                body: "Version \(update.displayVersionString) is now available"
+                title: language.localized("A new update is available"),
+                body: String(
+                    format: language.localized("Version %@ is now available"),
+                    update.displayVersionString
+                )
             )
         }
     }

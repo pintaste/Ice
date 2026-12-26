@@ -18,12 +18,8 @@ struct AdvancedSettingsPane: View {
     }
 
     private func formattedToSeconds(_ interval: TimeInterval) -> LocalizedStringKey {
-        let formatted = interval.formatted()
-        return if interval == 1 {
-            LocalizedStringKey(formatted + " second")
-        } else {
-            LocalizedStringKey(formatted + " seconds")
-        }
+        let language = appState.settingsManager.generalSettingsManager.appLanguage
+        return LocalizedStringKey(language.formattedSeconds(interval))
     }
 
     var body: some View {
@@ -161,7 +157,7 @@ struct AdvancedSettingsPane: View {
                     }
                 }
             } label: {
-                Text(permission.title)
+                Text(LocalizedStringKey(permission.title))
             }
             .frame(height: 22)
         }
