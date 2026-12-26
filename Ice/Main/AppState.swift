@@ -39,6 +39,9 @@ final class AppState: ObservableObject {
     /// Global cache for menu bar item images.
     private(set) lazy var imageCache = MenuBarItemImageCache(appState: self)
 
+    /// Observer that automatically expands the hidden section on wide displays.
+    private(set) lazy var autoExpander = MenuBarAutoExpander(appState: self)
+
     /// Manager for menu bar item spacing.
     let spacingManager = MenuBarItemSpacingManager()
 
@@ -192,6 +195,7 @@ final class AppState: ObservableObject {
         imageCache.performSetup()
         updatesManager.performSetup()
         userNotificationManager.performSetup()
+        autoExpander.performSetup()
     }
 
     /// Assigns the app delegate to the app state.

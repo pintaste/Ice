@@ -36,6 +36,13 @@ final class AdvancedSettingsManager: ObservableObject {
 
     @Published var showContextMenuOnRightClick = true
 
+    /// A Boolean value that indicates whether to keep the hidden section
+    /// expanded when the active display width meets or exceeds the threshold.
+    @Published var showHiddenSectionWhenWidthGreaterThanEnabled = false
+
+    /// Minimum active display logical width (in points) for automatic expansion.
+    @Published var showHiddenSectionWhenWidthGreaterThan: CGFloat = 2000
+
     /// Storage for internal observers.
     private var cancellables = Set<AnyCancellable>()
 
@@ -60,6 +67,14 @@ final class AdvancedSettingsManager: ObservableObject {
         Defaults.ifPresent(key: .tempShowInterval, assign: &tempShowInterval)
         Defaults.ifPresent(key: .showAllSectionsOnUserDrag, assign: &showAllSectionsOnUserDrag)
         Defaults.ifPresent(key: .showContextMenuOnRightClick, assign: &showContextMenuOnRightClick)
+        Defaults.ifPresent(
+            key: .showHiddenSectionWhenWidthGreaterThanEnabled,
+            assign: &showHiddenSectionWhenWidthGreaterThanEnabled
+        )
+        Defaults.ifPresent(
+            key: .showHiddenSectionWhenWidthGreaterThan,
+            assign: &showHiddenSectionWhenWidthGreaterThan
+        )
     }
 
     private func configureCancellables() {
@@ -118,6 +133,20 @@ final class AdvancedSettingsManager: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { showAll in
                 Defaults.set(showAll, forKey: .showContextMenuOnRightClick)
+            }
+            .store(in: &c)
+
+        $showHiddenSectionWhenWidthGreaterThanEnabled
+            .receive(on: DispatchQueue.main)
+            .sink { enabled in
+                Defaults.set(enabled, forKey: .showHiddenSectionWhenWidthGreaterThanEnabled)
+            }
+            .store(in: &c)
+
+        $showHiddenSectionWhenWidthGreaterThan
+            .receive(on: DispatchQueue.main)
+            .sink { width in
+                Defaults.set(width, forKey: .showHiddenSectionWhenWidthGreaterThan)
             }
             .store(in: &c)
 

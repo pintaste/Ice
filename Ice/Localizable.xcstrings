@@ -359,6 +359,23 @@
         }
       }
     },
+    "Automatically unhide on wide displays": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatically unhide on wide displays"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在宽屏显示器上自动展开隐藏图标"
+          }
+        }
+      }
+    },
     "BETA": {
       "extractionState": "manual",
       "localizations": {
@@ -1498,6 +1515,23 @@
         }
       }
     },
+    "Keep hidden menu bar items expanded directly in the menu bar when the active display width meets or exceeds the threshold": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep hidden menu bar items expanded directly in the menu bar when the active display width meets or exceeds the threshold"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当当前活动显示器宽度达到或超过以下阈值时，直接在菜单栏中保持展开隐藏图标"
+          }
+        }
+      }
+    },
     "Language": {
       "extractionState": "manual",
       "localizations": {
@@ -1800,6 +1834,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "菜单栏布局功能需要录屏权限"
+          }
+        }
+      }
+    },
+    "Minimum display width": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minimum display width"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最小显示器宽度"
           }
         }
       }

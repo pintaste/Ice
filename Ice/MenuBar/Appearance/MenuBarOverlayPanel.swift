@@ -64,6 +64,24 @@ final class MenuBarOverlayPanel: NSPanel {
     /// The context that manages panel update tasks.
     private let updateTaskContext = UpdateTaskContext()
 
+    /// When the desktop wallpaper was last captured, in monotonic uptime seconds.
+    private var lastWallpaperCapture: TimeInterval?
+
+    /// Cheap fingerprint of the owning screen's wallpaper URL and options.
+    private var lastDesktopImageSignature: String?
+
+    /// When the wallpaper signature last changed, in monotonic uptime seconds.
+    private var lastSignatureChange: TimeInterval?
+
+    /// Whether a wallpaper refresh was deferred while the panel was invalid.
+    private var wallpaperRefreshPending = false
+
+    /// Monotonic counter of wallpaper capture requests for deduping back-to-back updates.
+    private var wallpaperRequestCount = 0
+
+    /// The value of ``wallpaperRequestCount`` at the last wallpaper capture.
+    private var capturedWallpaperRequestCount = 0
+
     /// Cached menu bar height for this panel's screen.
     var cachedMenuBarHeight: CGFloat
 
@@ -136,17 +154,15 @@ final class MenuBarOverlayPanel: NSPanel {
             .publisher(for: DistributedNotificationCenter.interfaceThemeChangedNotification)
             .debounce(for: 0.1, scheduler: DispatchQueue.main)
             .sink { [weak self] _ in
-                guard let self else {
+                guard let self, needsWallpaperCapture else {
                     return
                 }
-                if needsWallpaperCapture {
-                    updateTaskContext.setTask(for: .desktopWallpaper, timeout: .seconds(5)) {
-                        while true {
-                            try Task.checkCancellation()
-                            self.insertUpdateFlag(.desktopWallpaper)
-                            try await Task.sleep(for: .seconds(1))
-                        }
-                    }
+                // (#819): capture twice (early + settled) instead of looping every second.
+                updateTaskContext.setTask(for: .desktopWallpaper, timeout: .seconds(5)) {
+                    try await Task.sleep(for: .milliseconds(500))
+                    self.insertUpdateFlag(.desktopWallpaper)
+                    try await Task.sleep(for: .seconds(2))
+                    self.insertUpdateFlag(.desktopWallpaper)
                 }
             }
             .store(in: &c)
@@ -242,7 +258,55 @@ final class MenuBarOverlayPanel: NSPanel {
             }
             .store(in: &c)
 
+        // (#819): check cheap wallpaper URL/options fingerprint every 5s instead of
+        // calling CGWindowList capture on a timer.
+        lastDesktopImageSignature = desktopImageSignature()
         Timer.publish(every: 5, on: .main, in: .default)
+            .autoconnect()
+            .sink { [weak self] _ in
+                guard let self, needsWallpaperCapture else {
+                    return
+                }
+                let signature = desktopImageSignature()
+                if signature != lastDesktopImageSignature {
+                    lastDesktopImageSignature = signature
+                    insertUpdateFlag(.desktopWallpaper)
+                    let now = ProcessInfo.processInfo.systemUptime
+                    if lastSignatureChange.map({ now - $0 > 10 }) ?? true {
+                        Task { [weak self] in
+                            try? await Task.sleep(for: .seconds(2))
+                            guard let self, needsWallpaperCapture else {
+                                return
+                            }
+                            insertUpdateFlag(.desktopWallpaper)
+                        }
+                    }
+                    lastSignatureChange = now
+                } else if wallpaperRefreshPending {
+                    insertUpdateFlag(.desktopWallpaper)
+                }
+            }
+            .store(in: &c)
+
+        Publishers.Merge(
+            NSWorkspace.shared.notificationCenter
+                .publisher(for: NSWorkspace.didWakeNotification)
+                .mapToVoid(),
+            DistributedNotificationCenter.default()
+                .publisher(for: Notification.Name("com.apple.screenIsUnlocked"))
+                .mapToVoid()
+        )
+        .debounce(for: 1, scheduler: DispatchQueue.main)
+        .sink { [weak self] in
+            guard let self, needsWallpaperCapture else {
+                return
+            }
+            insertUpdateFlag(.desktopWallpaper)
+        }
+        .store(in: &c)
+
+        // Periodic 30-minute refresh for time-of-day dynamic wallpapers when custom shape is active.
+        Timer.publish(every: 1800, on: .main, in: .default)
             .autoconnect()
             .sink { [weak self] _ in
                 guard let self, needsWallpaperCapture else {
@@ -282,10 +346,11 @@ final class MenuBarOverlayPanel: NSPanel {
                     self.updateFlags.removeAll()
                 }
                 let windows = WindowInfo.getOnScreenWindows()
-                guard let owningDisplay = validate(with: windows) else {
-                    return
+                if let owningDisplay = validate(with: windows) {
+                    performUpdates(for: flags, windows: windows, display: owningDisplay)
+                } else if flags.contains(.desktopWallpaper), needsWallpaperCapture, !wallpaperRefreshPending {
+                    wallpaperRefreshPending = true
                 }
-                performUpdates(for: flags, windows: windows, display: owningDisplay)
             }
             .store(in: &c)
 
@@ -333,6 +398,9 @@ final class MenuBarOverlayPanel: NSPanel {
     }
 
     private func insertUpdateFlag(_ flag: UpdateFlag) {
+        if flag == .desktopWallpaper {
+            wallpaperRequestCount += 1
+        }
         updateFlags.insert(flag)
     }
 
@@ -362,6 +430,9 @@ final class MenuBarOverlayPanel: NSPanel {
             applyBackdropFrame(cornerExtension: cornerRadius)
             orderForCurrentLevel()
             alphaValue = 1
+            if needsWallpaperCapture {
+                wallpaperRequestCount += 1
+            }
             updateFlags = activeUpdateFlags
             return true
         }
@@ -388,6 +459,9 @@ final class MenuBarOverlayPanel: NSPanel {
         applyBackdropFrame(cornerExtension: cornerRadius)
         orderForCurrentLevel()
         alphaValue = 1
+        if needsWallpaperCapture {
+            wallpaperRequestCount += 1
+        }
         updateFlags = activeUpdateFlags
         return true
     }
@@ -462,15 +536,42 @@ final class MenuBarOverlayPanel: NSPanel {
     private func updateDesktopWallpaper(for display: CGDirectDisplayID, with windows: [WindowInfo]) {
         guard
             needsWallpaperCapture,
-            let wallpaperWindow = WindowInfo.getWallpaperWindow(from: windows, for: display),
-            let menuBarWindow = WindowInfo.getMenuBarWindow(from: windows, for: display)
+            appState?.appearanceManager.overlayPanels.contains(self) == true
         else {
             return
         }
+        guard
+            let wallpaperWindow = WindowInfo.getWallpaperWindow(from: windows, for: display),
+            let menuBarWindow = WindowInfo.getMenuBarWindow(from: windows, for: display)
+        else {
+            wallpaperRefreshPending = true
+            return
+        }
+        let now = ProcessInfo.processInfo.systemUptime
+        if let lastWallpaperCapture, now - lastWallpaperCapture < 1 {
+            if wallpaperRequestCount != capturedWallpaperRequestCount {
+                wallpaperRefreshPending = true
+            }
+            return
+        }
+        lastWallpaperCapture = now
+        capturedWallpaperRequestCount = wallpaperRequestCount
+        wallpaperRefreshPending = false
+        lastDesktopImageSignature = desktopImageSignature()
         let wallpaper = ScreenCapture.captureWindow(wallpaperWindow.windowID, screenBounds: menuBarWindow.frame)
         if desktopWallpaper?.dataProvider?.data != wallpaper?.dataProvider?.data {
             desktopWallpaper = wallpaper
         }
+    }
+
+    private func desktopImageSignature() -> String {
+        let workspace = NSWorkspace.shared
+        let url = workspace.desktopImageURL(for: owningScreen)?.absoluteString ?? "-"
+        let options = (workspace.desktopImageOptions(for: owningScreen) ?? [:])
+            .map { "\($0.key.rawValue)=\($0.value)" }
+            .sorted()
+            .joined(separator: ",")
+        return "\(url)|\(options)"
     }
 
     private func performUpdates(for flags: Set<UpdateFlag>, windows: [WindowInfo], display: CGDirectDisplayID) {

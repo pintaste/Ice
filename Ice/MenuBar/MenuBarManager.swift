@@ -171,12 +171,26 @@ final class MenuBarManager: ObservableObject {
             }
             .store(in: &c)
 
-        Timer.publish(every: 5, on: .main, in: .default)
+        Timer.publish(every: 60, on: .main, in: .default)
             .autoconnect()
             .sink { [weak self] _ in
                 self?.updateAverageColorInfo()
             }
             .store(in: &c)
+
+        Publishers.Merge(
+            DistributedNotificationCenter.default()
+                .publisher(for: DistributedNotificationCenter.interfaceThemeChangedNotification)
+                .mapToVoid(),
+            NSWorkspace.shared.notificationCenter
+                .publisher(for: NSWorkspace.activeSpaceDidChangeNotification)
+                .mapToVoid()
+        )
+        .debounce(for: 0.5, scheduler: DispatchQueue.main)
+        .sink { [weak self] in
+            self?.updateAverageColorInfo()
+        }
+        .store(in: &c)
 
         // Hide application menus when a section is shown (if applicable).
         Publishers.MergeMany(sections.map { $0.controlItem.$state })

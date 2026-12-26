@@ -484,10 +484,11 @@ private struct IceBarContentView: View {
         }
         var currentX: CGFloat = 0
         for item in items {
-            guard let cgImage = imageCache.images[item.info] else {
-                continue
+            let itemWidth: CGFloat = if let cgImage = imageCache.images[item.info] {
+                CGFloat(cgImage.width) / scale
+            } else {
+                24
             }
-            let itemWidth = CGFloat(cgImage.width) / scale
             guard itemWidth > 0 else {
                 continue
             }
@@ -516,16 +517,6 @@ private struct IceBarContentView: View {
 
     private var shadowOpacity: CGFloat {
         configuration.current.hasShadow ? 0.5 : 0.33
-    }
-
-    private var hasImageCacheFailed: Bool {
-        guard ScreenCapture.cachedCheckPermissions() else {
-            return true
-        }
-        guard !items.isEmpty else {
-            return false
-        }
-        return !items.contains { imageCache.images[$0.info] != nil }
     }
 
     var body: some View {
@@ -570,9 +561,6 @@ private struct IceBarContentView: View {
             .padding(.horizontal, 10)
         } else if menuBarManager.isMenuBarHiddenBySystemUserDefaults {
             Text("Ice cannot display menu bar items for automatically hidden menu bars")
-                .padding(.horizontal, 10)
-        } else if hasImageCacheFailed {
-            Text("Unable to display menu bar items")
                 .padding(.horizontal, 10)
         } else if items.isEmpty {
             Text("No hidden menu bar items")
@@ -628,33 +616,17 @@ private struct IceBarItemView: View {
         }
     }
 
-    private var image: NSImage? {
-        guard
-            let image = imageCache.images[item.info],
-            let screen = imageCache.screen
-        else {
-            return nil
-        }
-        let size = CGSize(
-            width: CGFloat(image.width) / screen.backingScaleFactor,
-            height: CGFloat(image.height) / screen.backingScaleFactor
-        )
-        return NSImage(cgImage: image, size: size)
-    }
-
     var body: some View {
-        if let image {
-            Image(nsImage: image)
-                .frame(height: rowHeight)
-                .clipped()
-                .contentShape(Rectangle())
-                .overlay {
-                    IceBarItemClickView(item: item, leftClickAction: leftClickAction, rightClickAction: rightClickAction)
-                }
-                .accessibilityLabel(item.displayName)
-                .accessibilityAction(named: "left click", leftClickAction)
-                .accessibilityAction(named: "right click", rightClickAction)
-        }
+        Image(nsImage: imageCache.displayImage(for: item, capture: imageCache.images[item.info]))
+            .frame(height: rowHeight)
+            .clipped()
+            .contentShape(Rectangle())
+            .overlay {
+                IceBarItemClickView(item: item, leftClickAction: leftClickAction, rightClickAction: rightClickAction)
+            }
+            .accessibilityLabel(item.displayName)
+            .accessibilityAction(named: "left click", leftClickAction)
+            .accessibilityAction(named: "right click", rightClickAction)
     }
 }
 

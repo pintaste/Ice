@@ -154,6 +154,25 @@ final class MenuBarSection {
         self.init(name: name, controlItem: controlItem, appState: appState)
     }
 
+    /// A Boolean value that indicates whether this section is forced visible
+    /// because the active display width exceeds the configured threshold.
+    var isForcedShownByWideScreen: Bool {
+        guard
+            name != .alwaysHidden,
+            let appState
+        else {
+            return false
+        }
+        let advanced = appState.settingsManager.advancedSettingsManager
+        guard
+            advanced.showHiddenSectionWhenWidthGreaterThanEnabled,
+            let mainScreen = NSScreen.main
+        else {
+            return false
+        }
+        return mainScreen.frame.width >= advanced.showHiddenSectionWhenWidthGreaterThan
+    }
+
     /// Shows the section.
     func show() {
         guard
@@ -166,8 +185,9 @@ final class MenuBarSection {
             // The section is disabled.
             return
         }
+        let shouldUseIceBar = useIceBar && !isForcedShownByWideScreen
         switch name {
-        case .visible where useIceBar, .hidden where useIceBar:
+        case .visible where shouldUseIceBar, .hidden where shouldUseIceBar:
             Task {
                 if let screenForIceBar {
                     await iceBarPanel?.show(section: .hidden, on: screenForIceBar)
@@ -211,7 +231,11 @@ final class MenuBarSection {
             hiddenSection.controlItem.state = .showItems
             visibleSection.controlItem.state = .showItems
         }
-        startRehideChecks()
+        if isForcedShownByWideScreen {
+            stopRehideChecks()
+        } else {
+            startRehideChecks()
+        }
     }
 
     /// Hides the section.
@@ -220,6 +244,9 @@ final class MenuBarSection {
             let appState,
             !isHidden
         else {
+            return
+        }
+        if isForcedShownByWideScreen {
             return
         }
         iceBarPanel?.close()

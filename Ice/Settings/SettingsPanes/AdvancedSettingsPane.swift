@@ -38,6 +38,10 @@ struct AdvancedSettingsPane: View {
                 showOnHoverDelaySlider
                 tempShowIntervalSlider
             }
+            IceSection {
+                wideScreenAutoUnhideToggle
+                wideScreenWidthSlider
+            }
             IceSection("Permissions") {
                 allPermissions
             }
@@ -138,6 +142,36 @@ struct AdvancedSettingsPane: View {
     @ViewBuilder
     private var showContextMenuOnRightClick: some View {
         Toggle("Show context menu on right click", isOn: manager.bindings.showContextMenuOnRightClick)
+    }
+
+    @ViewBuilder
+    private var wideScreenAutoUnhideToggle: some View {
+        Toggle(
+            "Automatically unhide on wide displays",
+            isOn: manager.bindings.showHiddenSectionWhenWidthGreaterThanEnabled
+        )
+        .annotation("Keep hidden menu bar items expanded directly in the menu bar when the active display width meets or exceeds the threshold")
+    }
+
+    @ViewBuilder
+    private var wideScreenWidthSlider: some View {
+        if manager.showHiddenSectionWhenWidthGreaterThanEnabled {
+            IceLabeledContent {
+                IceSlider(
+                    LocalizedStringKey("\(Int(manager.showHiddenSectionWhenWidthGreaterThan)) pt"),
+                    value: manager.bindings.showHiddenSectionWhenWidthGreaterThan,
+                    in: 1200...4000,
+                    step: 50
+                )
+            } label: {
+                Text("Minimum display width")
+                    .frame(minHeight: .compactSliderMinHeight)
+                    .frame(minWidth: maxSliderLabelWidth, alignment: .leading)
+                    .onFrameChange { frame in
+                        maxSliderLabelWidth = max(maxSliderLabelWidth, frame.width)
+                    }
+            }
+        }
     }
 
     @ViewBuilder
