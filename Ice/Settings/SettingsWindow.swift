@@ -14,13 +14,14 @@ struct SettingsWindow: Scene {
 
     var body: some Scene {
         IceWindow(id: .settings) {
-            SettingsView(navigationState: appState.navigationState)
-                .id(appState.settings.general.language.resolvedLanguageCode)
-                .environment(\.locale, appState.settings.general.language.locale)
-                .onWindowChange { window in
-                    model.observeWindowToolbar(window)
-                }
-                .frame(minWidth: 825, maxWidth: 1150, minHeight: 500, maxHeight: 750)
+            SettingsView(
+                navigationState: appState.navigationState,
+                generalSettings: appState.settings.general
+            )
+            .onWindowChange { window in
+                model.observeWindowToolbar(window)
+            }
+            .frame(minWidth: 825, maxWidth: 1150, minHeight: 500, maxHeight: 750)
         }
         .commandsRemoved()
         .windowResizability(.contentSize)

@@ -10,8 +10,7 @@ struct PermissionsWindow: Scene {
 
     var body: some Scene {
         IceWindow(id: .permissions) {
-            PermissionsView()
-                .environment(\.locale, appState.settings.general.language.locale)
+            PermissionsView(generalSettings: appState.settings.general)
                 .onWindowChange { window in
                     guard let window else {
                         return

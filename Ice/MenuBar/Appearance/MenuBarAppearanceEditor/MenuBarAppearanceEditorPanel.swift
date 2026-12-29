@@ -101,7 +101,12 @@ private final class MenuBarAppearanceEditorHostingView: NSHostingView<MenuBarApp
     }
 
     init(appState: AppState) {
-        super.init(rootView: MenuBarAppearanceEditorContentView(appState: appState))
+        super.init(
+            rootView: MenuBarAppearanceEditorContentView(
+                appState: appState,
+                generalSettings: appState.settings.general
+            )
+        )
         setFrameSize(intrinsicContentSize)
     }
 
@@ -120,6 +125,7 @@ private final class MenuBarAppearanceEditorHostingView: NSHostingView<MenuBarApp
 
 private struct MenuBarAppearanceEditorContentView: View {
     @ObservedObject var appState: AppState
+    @ObservedObject var generalSettings: GeneralSettings
 
     var body: some View {
         MenuBarAppearanceEditor(
@@ -127,6 +133,7 @@ private struct MenuBarAppearanceEditorContentView: View {
             location: .panel
         )
         .environmentObject(appState)
-        .environment(\.locale, appState.settings.general.language.locale)
+        .environment(\.locale, generalSettings.language.locale)
+        .id(generalSettings.language.resolvedLanguageCode)
     }
 }

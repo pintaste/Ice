@@ -8,6 +8,7 @@ import SwiftUI
 struct PermissionsView: View {
     @EnvironmentObject var appState: AppState
     @EnvironmentObject var manager: AppPermissions
+    @ObservedObject var generalSettings: GeneralSettings
 
     private var continueButtonText: LocalizedStringKey {
         if case .hasRequired = manager.permissionsState {
@@ -41,6 +42,8 @@ struct PermissionsView: View {
         .padding(.horizontal)
         .frame(width: 550)
         .fixedSize()
+        .environment(\.locale, generalSettings.language.locale)
+        .id(generalSettings.language.resolvedLanguageCode)
     }
 
     @ViewBuilder

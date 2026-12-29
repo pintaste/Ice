@@ -8,6 +8,7 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject var appState: AppState
     @ObservedObject var navigationState: AppNavigationState
+    @ObservedObject var generalSettings: GeneralSettings
     @Environment(\.appearsActive) private var appearsActive
     @Environment(\.sidebarRowSize) private var sidebarRowSize
 
@@ -53,8 +54,8 @@ struct SettingsView: View {
         appearsActive ? .primary : .secondary
     }
 
-    private var navigationTitle: LocalizedStringKey {
-        navigationState.settingsNavigationIdentifier.localized
+    private var navigationTitle: String {
+        generalSettings.language.localized(navigationState.settingsNavigationIdentifier.rawValue)
     }
 
     private var sidebarSelection: Binding<SettingsNavigationIdentifier> {
@@ -79,6 +80,8 @@ struct SettingsView: View {
             detailView
         }
         .navigationTitle(navigationTitle)
+        .environment(\.locale, generalSettings.language.locale)
+        .id(generalSettings.language.resolvedLanguageCode)
     }
 
     @ViewBuilder
