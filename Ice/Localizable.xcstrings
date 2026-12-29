@@ -1459,7 +1459,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ice 图标处"
+            "value": "Ice 图标"
           }
         }
       }
@@ -5149,6 +5149,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "提示：你也可以右键点击菜单栏空白区域直接编辑这些外观设置。"
+          }
+        }
+      }
+    },
+    "Below Ice icon": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Below Ice icon"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ice 图标下方"
           }
         }
       }

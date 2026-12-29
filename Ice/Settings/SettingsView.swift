@@ -131,8 +131,10 @@ struct SettingsView: View {
             }
         }
         #else
-        ToolbarItem {
-            Spacer(minLength: 0)
+        if #unavailable(macOS 26.0) {
+            ToolbarItem {
+                Spacer(minLength: 0)
+            }
         }
         #endif
     }
