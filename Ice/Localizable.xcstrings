@@ -728,7 +728,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "参与贡献"
+            "value": "项目仓库"
           }
         }
       }
@@ -2785,7 +2785,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "支持 Ice"
+            "value": "支持原作者"
           }
         }
       }
@@ -3176,7 +3176,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在刘海屏上使用内缩形状"
+            "value": "刘海屏上使用内缩形状"
           }
         }
       }
@@ -4299,6 +4299,856 @@
           "stringUnit": {
             "state": "translated",
             "value": "请在高级设置中点击「授权偏好设置文件…」授予控制中心偏好目录访问权限，以启用无 « 溢出隐藏。"
+          }
+        }
+      }
+    },
+    "Click to show hidden menu bar items. Right-click to access Ice's settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Click to show hidden menu bar items. Right-click to access Ice's settings."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点击显示隐藏的菜单栏图标，右键打开 Ice 设置。"
+          }
+        }
+      }
+    },
+    "Click to show hidden menu bar items. Right-click to access Ice's settings. Keep this enabled on macOS 27 unless you have configured a hotkey.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Click to show hidden menu bar items. Right-click to access Ice's settings. Keep this enabled on macOS 27 unless you have configured a hotkey."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点击显示隐藏的菜单栏图标，右键打开 Ice 设置。在 macOS 27 上除非已配置快捷键，否则请保持开启。"
+          }
+        }
+      }
+    },
+    "Choose a custom icon to show in the menu bar.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a custom icon to show in the menu bar."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择一个自定义图标显示在菜单栏中。"
+          }
+        }
+      }
+    },
+    "Custom icon uses dynamic appearance": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom icon uses dynamic appearance"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自定义图标使用动态外观"
+          }
+        }
+      }
+    },
+    "Show hidden menu bar items in a separate bar below the menu bar.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show hidden menu bar items in a separate bar below the menu bar."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在菜单栏下方的独立栏位中显示隐藏的图标。"
+          }
+        }
+      }
+    },
+    "How much of the glass the shade covers. 100% is bare Liquid Glass; 0% is solid.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How much of the glass the shade covers. 100% is bare Liquid Glass; 0% is solid."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "调节玻璃底色的通透程度：100% 为纯通透玻璃，0% 为纯色背景。"
+          }
+        }
+      }
+    },
+    "The Ice Bar's location changes based on context.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Ice Bar's location changes based on context."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ice 栏位置将根据上下文自动变化。"
+          }
+        }
+      }
+    },
+    "The Ice Bar is centered below the mouse pointer.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Ice Bar is centered below the mouse pointer."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ice 栏居中显示在鼠标指针下方。"
+          }
+        }
+      }
+    },
+    "The Ice Bar is centered below the Ice icon.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The Ice Bar is centered below the Ice icon."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ice 栏居中显示在 Ice 图标下方。"
+          }
+        }
+      }
+    },
+    "Click inside an empty area of the menu bar to show hidden menu bar items.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Click inside an empty area of the menu bar to show hidden menu bar items."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点击菜单栏空白区域以显示隐藏的图标。"
+          }
+        }
+      }
+    },
+    "Hover over an empty area of the menu bar to show hidden menu bar items.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hover over an empty area of the menu bar to show hidden menu bar items."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "鼠标悬停在菜单栏空白区域时显示隐藏的图标。"
+          }
+        }
+      }
+    },
+    "Scroll or swipe in the menu bar to show hidden menu bar items.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scroll or swipe in the menu bar to show hidden menu bar items."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在菜单栏中滚动或轻扫以显示/隐藏图标。"
+          }
+        }
+      }
+    },
+    "Menu bar items are rehidden using a smart algorithm.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu bar items are rehidden using a smart algorithm."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用智能算法自动重新隐藏菜单栏图标。"
+          }
+        }
+      }
+    },
+    "Menu bar items are rehidden after a fixed amount of time.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu bar items are rehidden after a fixed amount of time."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "经过设定的时间后自动重新隐藏菜单栏图标。"
+          }
+        }
+      }
+    },
+    "Menu bar items are rehidden when the focused app changes.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu bar items are rehidden when the focused app changes."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换焦点应用时自动重新隐藏菜单栏图标。"
+          }
+        }
+      }
+    },
+    "Arrange your menu bar": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arrange your menu bar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "整理你的菜单栏"
+          }
+        }
+      }
+    },
+    "Drag apps between sections. All menu bar icons from the same app move together.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag apps between sections. All menu bar icons from the same app move together."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在各分区之间拖拽应用，同一应用的所有菜单栏图标会同步移动。"
+          }
+        }
+      }
+    },
+    "Drag items between sections, or change their order. Changes appear in your menu bar.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag items between sections, or change their order. Changes appear in your menu bar."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在各分区之间拖拽图标或调整顺序，更改将立即同步到菜单栏。"
+          }
+        }
+      }
+    },
+    "Drag an app into Hidden to hide all of its icons. System icons remain managed by macOS.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag an app into Hidden to hide all of its icons. System icons remain managed by macOS."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将应用拖入「隐藏」区即可隐藏其全部图标；系统图标仍由 macOS 管理。"
+          }
+        }
+      }
+    },
+    "Hold ⌘ and drag in the menu bar. Items to the left of Ice are hidden.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold ⌘ and drag in the menu bar. Items to the left of Ice are hidden."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按住 ⌘ 在菜单栏中拖动图标，位于 Ice 左侧的图标将被隐藏。"
+          }
+        }
+      }
+    },
+    "Shown in the menu bar when space allows.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shown in the menu bar when space allows."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空间充足时直接显示在菜单栏中。"
+          }
+        }
+      }
+    },
+    "Always within reach, to the right of Ice.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Always within reach, to the right of Ice."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "始终显示在 Ice 图标右侧，随时可见。"
+          }
+        }
+      }
+    },
+    "Click Ice to show or hide these items.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Click Ice to show or hide these items."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点击 Ice 图标以展开或收起这些项目。"
+          }
+        }
+      }
+    },
+    "Kept out of the way until you choose to reveal them.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kept out of the way until you choose to reveal them."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "平时保持彻底收起，仅在主动触发时才显示。"
+          }
+        }
+      }
+    },
+    "Drag to arrange your menu bar items into different sections.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag to arrange your menu bar items into different sections."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拖拽菜单栏图标以分配到不同分区。"
+          }
+        }
+      }
+    },
+    "Items can also be arranged by ⌘ Command + dragging them in the menu bar.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Items can also be arranged by ⌘ Command + dragging them in the menu bar."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "也可以按住 ⌘ Command 直接在菜单栏中拖动排列。"
+          }
+        }
+      }
+    },
+    "Ice cannot arrange menu bar items in automatically hidden menu bars.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ice cannot arrange menu bar items in automatically hidden menu bars."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "菜单栏设为自动隐藏时，Ice 无法排列菜单栏图标。"
+          }
+        }
+      }
+    },
+    "Menu bar layout requires screen recording permissions.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu bar layout requires screen recording permissions."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "菜单栏布局需要「屏幕录制」权限。"
+          }
+        }
+      }
+    },
+    "Menu bar items are taking longer than expected.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu bar items are taking longer than expected."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "菜单栏图标加载时间超出预期。"
+          }
+        }
+      }
+    },
+    "No movable menu bar items found.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No movable menu bar items found."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未找到可移动的菜单栏图标。"
+          }
+        }
+      }
+    },
+    "Try again once your menu bar apps are ready. You can check permissions in Advanced Settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try again once your menu bar apps are ready. You can check permissions in Advanced Settings."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请等待菜单栏应用就绪后重试，也可以在「高级」设置中检查权限。"
+          }
+        }
+      }
+    },
+    "Try Again": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try Again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重试"
+          }
+        }
+      }
+    },
+    "Enable the always-hidden section": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable the always-hidden section"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启用「始终隐藏」区"
+          }
+        }
+      }
+    },
+    "Show all sections when ⌘ Command + dragging menu bar items": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show all sections when ⌘ Command + dragging menu bar items"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按住 ⌘ Command 拖动菜单栏图标时展开所有分区"
+          }
+        }
+      }
+    },
+    "Section divider style": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Section divider style"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分区隔离符样式"
+          }
+        }
+      }
+    },
+    "Hide app menus when showing menu bar items": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide app menus when showing menu bar items"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "展开菜单栏图标时自动隐藏应用菜单"
+          }
+        }
+      }
+    },
+    "Enable secondary context menu": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enable secondary context menu"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "启用菜单栏空白处右键菜单"
+          }
+        }
+      }
+    },
+    "The amount of time to wait before showing on hover.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The amount of time to wait before showing on hover."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "悬停展开前的等待延迟时间。"
+          }
+        }
+      }
+    },
+    "The amount of time to wait before hiding temporarily shown menu bar items.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The amount of time to wait before hiding temporarily shown menu bar items."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "临时显示的菜单栏图标自动重新隐藏前的等待时间。"
+          }
+        }
+      }
+    },
+    "On macOS 27, keeping Tint, Shadow, Border, and Shape turned off lets the transparent menu bar blend seamlessly with your desktop.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On macOS 27, keeping Tint, Shadow, Border, and Shape turned off lets the transparent menu bar blend seamlessly with your desktop."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 macOS 27 下，保持「着色、阴影、边框、形状」全部关闭可让透明菜单栏与桌面壁纸无缝融合。"
+          }
+        }
+      }
+    },
+    "Apply different settings based on the current system appearance.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apply different settings based on the current system appearance."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "根据当前浅色/深色系统外观分别应用不同设置。"
+          }
+        }
+      }
+    },
+    "Ice cannot edit the appearance of automatically hidden menu bars.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ice cannot edit the appearance of automatically hidden menu bars."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "菜单栏设为自动隐藏时，Ice 无法编辑菜单栏外观。"
+          }
+        }
+      }
+    },
+    "Cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消"
+          }
+        }
+      }
+    },
+    "This action cannot be undone.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This action cannot be undone."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此操作无法撤销。"
+          }
+        }
+      }
+    },
+    "Reset Menu Bar Appearance": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset Menu Bar Appearance"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重置菜单栏外观"
+          }
+        }
+      }
+    },
+    "Build Channel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Build Channel"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "构建通道"
+          }
+        }
+      }
+    },
+    "macOS 27 Fork (pintaste/Ice)": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS 27 Fork (pintaste/Ice)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS 27 定制分支（pintaste/Ice）"
+          }
+        }
+      }
+    },
+    "Automatic Upstream Updates": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic Upstream Updates"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "官方上游自动更新"
+          }
+        }
+      }
+    },
+    "Disabled to protect custom build": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disabled to protect custom build"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已关闭（防止官方包覆盖定制版本）"
+          }
+        }
+      }
+    },
+    "Tip: You can also edit these settings by right-clicking in an empty area of the menu bar.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tip: You can also edit these settings by right-clicking in an empty area of the menu bar."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提示：你也可以右键点击菜单栏空白区域直接编辑这些外观设置。"
           }
         }
       }

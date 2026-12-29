@@ -17,7 +17,7 @@ struct AboutSettingsPane: View {
 
     private var contributeURL: URL {
         // swiftlint:disable:next force_unwrapping
-        URL(string: "https://github.com/jordanbaird/Ice")!
+        URL(string: "https://github.com/pintaste/Ice")!
     }
 
     private var issuesURL: URL {
@@ -63,7 +63,7 @@ struct AboutSettingsPane: View {
             Spacer(minLength: 0)
                 .frame(maxHeight: 20)
 
-            updatesSection
+            buildInfoSection
                 .layoutPriority(1)
         }
         .padding(.top, 5)
@@ -103,12 +103,20 @@ struct AboutSettingsPane: View {
     }
 
     @ViewBuilder
-    private var updatesSection: some View {
+    private var buildInfoSection: some View {
         IceSection(options: .hasDividers) {
-            automaticallyCheckForUpdates
-            automaticallyDownloadUpdates
-            if updatesManager.canCheckForUpdates {
-                checkForUpdates
+            LabeledContent {
+                Text("macOS 27 Fork (pintaste/Ice)")
+                    .foregroundStyle(.secondary)
+            } label: {
+                Text("Build Channel")
+            }
+
+            LabeledContent {
+                Text("Disabled to protect custom build")
+                    .foregroundStyle(.secondary)
+            } label: {
+                Text("Automatic Upstream Updates")
             }
         }
         .frame(maxWidth: 600)

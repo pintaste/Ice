@@ -578,24 +578,23 @@ final class ControlItem {
 
         menu.addItem(.separator())
 
-        let searchItem = NSMenuItem(
-            title: language.localized("Search Menu Bar Items"),
-            action: #selector(showSearchPanel),
-            keyEquivalent: ""
-        )
-        if
-            let hotkey = hotkey(withAction: .searchMenuBarItems),
-            let keyCombination = hotkey.keyCombination
-        {
-            searchItem.keyEquivalent = keyCombination.key.keyEquivalent
-            searchItem.keyEquivalentModifierMask = keyCombination.modifiers.nsEventFlags
-        }
-        searchItem.target = self
         if #unavailable(macOS 27.0) {
+            let searchItem = NSMenuItem(
+                title: language.localized("Search Menu Bar Items"),
+                action: #selector(showSearchPanel),
+                keyEquivalent: ""
+            )
+            if
+                let hotkey = hotkey(withAction: .searchMenuBarItems),
+                let keyCombination = hotkey.keyCombination
+            {
+                searchItem.keyEquivalent = keyCombination.key.keyEquivalent
+                searchItem.keyEquivalentModifierMask = keyCombination.modifiers.nsEventFlags
+            }
+            searchItem.target = self
             menu.addItem(searchItem)
+            menu.addItem(.separator())
         }
-
-        menu.addItem(.separator())
 
         // Add items to toggle the hidden and always-hidden sections.
         for name: MenuBarSection.Name in [.hidden, .alwaysHidden] {
@@ -622,16 +621,6 @@ final class ControlItem {
             item.representedObject = section
             menu.addItem(item)
         }
-
-        menu.addItem(.separator())
-
-        let checkForUpdatesItem = NSMenuItem(
-            title: language.localized("Check for Updates…"),
-            action: #selector(checkForUpdates),
-            keyEquivalent: ""
-        )
-        checkForUpdatesItem.target = self
-        menu.addItem(checkForUpdatesItem)
 
         menu.addItem(.separator())
 

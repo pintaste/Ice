@@ -89,7 +89,14 @@ struct GeneralSettingsPane: View {
     @ViewBuilder
     private var showIceIcon: some View {
         Toggle("Show Ice icon", isOn: $settings.showIceIcon)
-            .annotation("Click to show hidden menu bar items. Right-click to access Ice's settings.")
+            .annotation(
+                {
+                    if #available(macOS 27.0, *) {
+                        return LocalizedStringKey("Click to show hidden menu bar items. Right-click to access Ice's settings. Keep this enabled on macOS 27 unless you have configured a hotkey.")
+                    }
+                    return LocalizedStringKey("Click to show hidden menu bar items. Right-click to access Ice's settings.")
+                }()
+            )
     }
 
     @ViewBuilder
@@ -292,15 +299,34 @@ struct GeneralSettingsPane: View {
         .annotation("How much of the glass the shade covers. 100% is bare Liquid Glass; 0% is solid.")
     }
 
+    private var availableIceBarLocations: [IceBarLocation] {
+        if #available(macOS 27.0, *) {
+            // Dynamic relies on empty-space pointer detection, which is disabled on macOS 27.
+            return [.iceIcon, .mousePointer]
+        }
+        return IceBarLocation.allCases
+    }
+
+    private var iceBarLocationSelection: Binding<IceBarLocation> {
+        Binding {
+            if #available(macOS 27.0, *), settings.iceBarLocation == .dynamic {
+                return .iceIcon
+            }
+            return settings.iceBarLocation
+        } set: { newValue in
+            settings.iceBarLocation = newValue
+        }
+    }
+
     @ViewBuilder
     private var iceBarLocationPicker: some View {
-        IcePicker("Location", selection: $settings.iceBarLocation) {
-            ForEach(IceBarLocation.allCases) { location in
+        IcePicker("Location", selection: iceBarLocationSelection) {
+            ForEach(availableIceBarLocations) { location in
                 Text(location.localized).tag(location)
             }
         }
         .annotation {
-            switch settings.iceBarLocation {
+            switch iceBarLocationSelection.wrappedValue {
             case .dynamic:
                 Text("The Ice Bar's location changes based on context.")
             case .mousePointer:

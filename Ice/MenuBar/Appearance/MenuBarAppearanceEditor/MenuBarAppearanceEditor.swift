@@ -67,6 +67,12 @@ struct MenuBarAppearanceEditor: View {
     @ViewBuilder
     private var mainForm: some View {
         IceForm {
+            if #available(macOS 27.0, *) {
+                CalloutBox(
+                    "On macOS 27, keeping Tint, Shadow, Border, and Shape turned off lets the transparent menu bar blend seamlessly with your desktop.",
+                    systemImage: "sparkles"
+                )
+            }
             if
                 case .settings = location,
                 appState.settings.advanced.isSecondaryContextMenuEnabled

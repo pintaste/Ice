@@ -227,7 +227,7 @@ struct AdvancedSettingsPane: View {
                     }
                 }
             } label: {
-                Text(permission.title)
+                Text(LocalizedStringKey(permission.title))
             }
             .frame(height: 22)
         }

@@ -18,9 +18,10 @@ final class UpdatesManager: NSObject, ObservableObject {
     /// The shared app state.
     private(set) weak var appState: AppState?
 
-    /// The underlying updater controller.
+    /// The underlying updater controller (disabled in custom fork builds to
+    /// prevent upstream updates from overwriting local macOS 27 changes).
     private(set) lazy var updaterController = SPUStandardUpdaterController(
-        startingUpdater: true,
+        startingUpdater: false,
         updaterDelegate: self,
         userDriverDelegate: self
     )
@@ -55,8 +56,6 @@ final class UpdatesManager: NSObject, ObservableObject {
     /// Performs the initial setup of the manager.
     func performSetup(with appState: AppState) {
         self.appState = appState
-        _ = updaterController
-        configureCancellables()
     }
 
     /// Configures the internal observers for the manager.

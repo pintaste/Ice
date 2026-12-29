@@ -458,6 +458,13 @@ final class MacOS27MenuBarController {
     private func makeApplicationCache(
         liveItems: [MenuBarItem], displayID: CGDirectDisplayID?
     ) -> MenuBarItemManager.ItemCache {
+        let excludedSystemBundles: Set<String> = [
+            "com.apple.accessibility.AXVisualSupportAgent",
+        ]
+        let filteredLiveItems = liveItems.filter { item in
+            guard let bundle = bundleIdentifier(for: item) else { return true }
+            return !excludedSystemBundles.contains(bundle)
+        }
         let running = Dictionary(
             NSWorkspace.shared.runningApplications.compactMap { app -> (pid_t, String)? in
                 guard !app.isTerminated, let bundle = app.bundleIdentifier else { return nil }
@@ -465,16 +472,21 @@ final class MacOS27MenuBarController {
             }, uniquingKeysWith: { first, _ in first }
         )
         lastManagedItems = applicationLayout.reconcile(
-            previous: lastManagedItems, live: liveItems,
+            previous: lastManagedItems.filter { item in
+                guard let bundle = bundleIdentifier(for: item) else { return true }
+                return !excludedSystemBundles.contains(bundle)
+            },
+            live: filteredLiveItems,
             group: applicationGroup, identity: { $0.tag },
             retainMissing: { item in
                 guard let bundle = self.bundleIdentifier(for: item),
+                      !excludedSystemBundles.contains(bundle),
                       running[item.sourcePID ?? item.ownerPID] == bundle else { return false }
                 return self.applicationBundleIdentifier(for: item) != nil || self.isLayoutEditing
             }
         )
         hostedButtons.retain(Set(lastManagedItems.map(hostedOwner)))
-        observeHostedButtons(in: liveItems, on: displayID ?? CGMainDisplayID())
+        observeHostedButtons(in: filteredLiveItems, on: displayID ?? CGMainDisplayID())
         for item in lastManagedItems {
             guard let bundle = applicationBundleIdentifier(for: item),
                   applicationSections[bundle] == nil else { continue }

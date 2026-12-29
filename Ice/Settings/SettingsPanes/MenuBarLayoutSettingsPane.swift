@@ -38,12 +38,10 @@ struct MenuBarLayoutSettingsPane: View {
             header
             layoutBars
             if #available(macOS 27.0, *) {
-                Label(
-                    appState.settings.advanced.hideAppsWithoutOverflow
-                        ? "Drag an app into Hidden to hide all of its icons. System icons remain managed by macOS."
-                        : "Hold ⌘ and drag in the menu bar. Items to the left of Ice are hidden.",
-                    systemImage: "command"
-                )
+                let footerKey: LocalizedStringKey = appState.settings.advanced.hideAppsWithoutOverflow
+                    ? "Drag an app into Hidden to hide all of its icons. System icons remain managed by macOS."
+                    : "Hold ⌘ and drag in the menu bar. Items to the left of Ice are hidden."
+                Label(footerKey, systemImage: "command")
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -83,12 +81,13 @@ struct MenuBarLayoutSettingsPane: View {
     @ViewBuilder
     private var header: some View {
         if #available(macOS 27.0, *) {
+            let subtitleKey: LocalizedStringKey = appState.settings.advanced.hideAppsWithoutOverflow
+                ? "Drag apps between sections. All menu bar icons from the same app move together."
+                : "Drag items between sections, or change their order. Changes appear in your menu bar."
             VStack(alignment: .leading, spacing: 6) {
                 Text("Arrange your menu bar")
                     .font(.system(size: 20, weight: .semibold))
-                Text(appState.settings.advanced.hideAppsWithoutOverflow
-                     ? "Drag apps between sections. All menu bar icons from the same app move together."
-                     : "Drag items between sections, or change their order. Changes appear in your menu bar.")
+                Text(subtitleKey)
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -156,7 +155,10 @@ struct MenuBarLayoutSettingsPane: View {
                 Image(systemName: "menubar.rectangle")
                     .font(.system(size: 24))
                     .foregroundStyle(.secondary)
-                Text(loadState == .timedOut ? "Menu bar items are taking longer than expected." : "No movable menu bar items found.")
+                let statusKey: LocalizedStringKey = loadState == .timedOut
+                    ? "Menu bar items are taking longer than expected."
+                    : "No movable menu bar items found."
+                Text(statusKey)
                     .font(.headline)
                 Text("Try again once your menu bar apps are ready. You can check permissions in Advanced Settings.")
                     .font(.callout)
