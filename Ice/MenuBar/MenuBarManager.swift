@@ -71,9 +71,11 @@ final class MenuBarManager: ObservableObject {
     /// The time of the last change to which items the spacers conceal.
     private var lastNativeConcealmentChange: ContinuousClock.Instant?
     private var deferredNativeVisibilityTask: Task<Void, Never>?
-    /// The minimum time between concealment changes, long enough for
-    /// MenuBarAgent's overflow animation to finish.
-    private static let nativeConcealmentChangeInterval = Duration.milliseconds(400)
+    /// The minimum time between concealment changes, short enough to keep
+    /// rapid clicks responsive while coalescing double-triggers.
+    private static let nativeConcealmentChangeInterval = Duration.milliseconds(150)
+    private var verifiedNativeBoundaryDisplayID: CGDirectDisplayID?
+    private var verifiedIceControlFrame: CGRect?
     private var nativeVisibilityGeneration: UInt64 = 0
     private var nativeDragVisibility = MacOS27NativeDragVisibilityState()
     /// The time of the user's most recent explicit section toggle. Ice only
@@ -108,6 +110,8 @@ final class MenuBarManager: ObservableObject {
             self?.appState?.settings.advanced.hideAppsWithoutOverflow = false
         }
         macOS27Controller.onEditingChanged = { [weak self] in
+            self?.verifiedNativeBoundaryDisplayID = nil
+            self?.verifiedIceControlFrame = nil
             self?.syncNativeVisibility()
         }
         configureCancellables()
@@ -220,6 +224,29 @@ final class MenuBarManager: ObservableObject {
         }
 
         if hideHidden, !nativeHiding.isConcealing(.hidden) {
+            // Fast path: once the hidden boundary has been verified adjacent to
+            // Ice's button on this display, widen the spacer synchronously on
+            // the click frame. This eliminates the 1pt handle pre-shift, the
+            // 500ms+ async AX scan, and unnecessary MenuBarAgent AX triggers.
+            if
+                verifiedNativeBoundaryDisplayID == screen.displayID,
+                !usesIceBar
+            {
+                cancelNativeConcealment()
+                nativeHiding.setHidden(false, section: .alwaysHidden, anchorPosition: alwaysAnchor, screen: screen)
+                nativeHiding.setHidden(
+                    true,
+                    section: .hidden,
+                    anchorPosition: controlPosition,
+                    screen: screen,
+                    controlFrame: verifiedIceControlFrame
+                )
+                lastNativeConcealmentChange = .now
+                macOS27Controller.isConcealingItems = true
+                logNativeVisibilityDecision("hidden (fast path): \(nativeHiding.debugDescription(for: .hidden))")
+                return
+            }
+
             guard nativeConcealmentTask == nil else {
                 logNativeVisibilityDecision("hide already in progress")
                 return
@@ -269,14 +296,17 @@ final class MenuBarManager: ObservableObject {
                     await appState.imageCache.captureMacOS27Images(for: .hidden, onlyIfMissing: true)
                     guard !Task.isCancelled, generation == nativeVisibilityGeneration else { return }
                 }
+                let iceFrame = currentIceButtonFrame()
                 nativeHiding.setHidden(false, section: .alwaysHidden, anchorPosition: alwaysAnchor, screen: screen)
                 nativeHiding.setHidden(
                     true,
                     section: .hidden,
                     anchorPosition: controlPosition,
                     screen: screen,
-                    controlFrame: currentIceButtonFrame()
+                    controlFrame: iceFrame
                 )
+                verifiedNativeBoundaryDisplayID = screen.displayID
+                verifiedIceControlFrame = iceFrame
                 lastNativeConcealmentChange = .now
                 macOS27Controller.isConcealingItems = true
                 logNativeVisibilityDecision("hidden: \(nativeHiding.debugDescription(for: .hidden))")
@@ -418,6 +448,8 @@ final class MenuBarManager: ObservableObject {
             }
             guard let self, !Task.isCancelled, macOS27Controller.isConcealingItems else { return }
             logger.error("Ice's button left the menu bar after hiding; showing all items")
+            verifiedNativeBoundaryDisplayID = nil
+            verifiedIceControlFrame = nil
             let controlPosition = controlItem(withName: .visible)?.preferredPosition ?? 0
             cancelNativeConcealment()
             nativeHiding.setHidden(false, section: .alwaysHidden, anchorPosition: controlPosition, screen: screen)
@@ -609,6 +641,15 @@ final class MenuBarManager: ObservableObject {
                         hiddenSection.hide()
                     }
                 }
+            }
+            .store(in: &c)
+
+        NotificationCenter.default
+            .publisher(for: NSApplication.didChangeScreenParametersNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.verifiedNativeBoundaryDisplayID = nil
+                self?.verifiedIceControlFrame = nil
             }
             .store(in: &c)
 

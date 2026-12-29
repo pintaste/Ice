@@ -49,6 +49,8 @@ final class MacOS27ProtectionIndicatorHider: ObservableObject {
     private var workspaceObservers = [NSObjectProtocol]()
     private var distributedObservers = [NSObjectProtocol]()
     private var eventTapNotifyToken: Int32 = NOTIFY_TOKEN_INVALID
+    private var displayInUseObserver: DisplayInUseStateKVOObserver?
+    private var lastObservedClientIDs: Set<String>?
     private var scopedResourceURLs = [URL]()
     private var flipTask: Task<Void, Never>?
 
@@ -439,6 +441,20 @@ final class MacOS27ProtectionIndicatorHider: ObservableObject {
                 eventTapNotifyToken = token
             }
         }
+
+        if displayInUseObserver == nil, let uaDefaults = UserDefaults(suiteName: Self.universalAccessDomain) {
+            lastObservedClientIDs = Self.extractClientIDs(from: uaDefaults.data(forKey: "DisplayInUseState"))
+            displayInUseObserver = DisplayInUseStateKVOObserver(defaults: uaDefaults) { [weak self] stateData in
+                Task { @MainActor [weak self] in
+                    guard let self else { return }
+                    guard self.appState?.settings.advanced.protectionOverridePillMode == .allApps else { return }
+                    let ids = Self.extractClientIDs(from: stateData)
+                    if let ids, ids == self.lastObservedClientIDs { return }
+                    self.lastObservedClientIDs = ids
+                    self.applyCurrentSettings(triggerFlip: false)
+                }
+            }
+        }
     }
 
     private func stopWatchers() {
@@ -454,6 +470,10 @@ final class MacOS27ProtectionIndicatorHider: ObservableObject {
             notify_cancel(eventTapNotifyToken)
             eventTapNotifyToken = NOTIFY_TOKEN_INVALID
         }
+
+        displayInUseObserver?.invalidate()
+        displayInUseObserver = nil
+        lastObservedClientIDs = nil
     }
 
     private func handleSystemTransition(delay: TimeInterval) {
@@ -501,11 +521,20 @@ final class MacOS27ProtectionIndicatorHider: ObservableObject {
     nonisolated private static func activeProtectionOverrideClientIDs() -> Set<String> {
         guard
             let domain = persistedUniversalAccessDomain(),
-            let stateData = domain["DisplayInUseState"] as? Data,
+            let stateData = domain["DisplayInUseState"] as? Data
+        else {
+            return []
+        }
+        return extractClientIDs(from: stateData) ?? []
+    }
+
+    nonisolated private static func extractClientIDs(from stateData: Data?) -> Set<String>? {
+        guard
+            let stateData,
             let plist = try? PropertyListSerialization.propertyList(from: stateData, options: [], format: nil) as? [String: Any],
             let entries = plist["clients"] as? [[String: Any]]
         else {
-            return []
+            return nil
         }
         var ids = Set<String>()
         for entry in entries {
@@ -834,5 +863,41 @@ private final class ExactTargetPanelDelegate: NSObject, NSOpenSavePanelDelegate 
             return true
         }
         return targetPath.hasPrefix(candidate.hasSuffix("/") ? candidate : candidate + "/")
+    }
+}
+
+// MARK: - DisplayInUseStateKVOObserver
+
+private final class DisplayInUseStateKVOObserver: NSObject {
+    private let defaults: UserDefaults
+    private let onChange: @Sendable (Data?) -> Void
+    private var isObserving = false
+
+    init(defaults: UserDefaults, onChange: @escaping @Sendable (Data?) -> Void) {
+        self.defaults = defaults
+        self.onChange = onChange
+        super.init()
+        defaults.addObserver(self, forKeyPath: "DisplayInUseState", options: [.new], context: nil)
+        isObserving = true
+    }
+
+    override func observeValue(
+        forKeyPath keyPath: String?,
+        of object: Any?,
+        change: [NSKeyValueChangeKey: Any]?,
+        context: UnsafeMutableRawPointer?
+    ) {
+        guard keyPath == "DisplayInUseState" else { return }
+        onChange(change?[.newKey] as? Data)
+    }
+
+    func invalidate() {
+        guard isObserving else { return }
+        isObserving = false
+        defaults.removeObserver(self, forKeyPath: "DisplayInUseState")
+    }
+
+    deinit {
+        invalidate()
     }
 }
