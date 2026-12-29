@@ -3826,6 +3826,57 @@
           }
         }
       }
+    },
+    "Ice needs your permission to manage the menu bar.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ice needs your permission to manage the menu bar."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ice 需要你的授权才能管理菜单栏。"
+          }
+        }
+      }
+    },
+    "Change the menu bar’s appearance.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change the menu bar’s appearance."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改菜单栏外观。"
+          }
+        }
+      }
+    },
+    "Change the menu bar's appearance.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change the menu bar's appearance."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改菜单栏外观。"
+          }
+        }
+      }
     }
   }
 }
