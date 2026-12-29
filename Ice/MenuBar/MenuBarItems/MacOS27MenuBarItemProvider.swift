@@ -431,6 +431,114 @@ enum MacOS27MenuBarItemProvider {
         }
     }
 
+    /// Returns external application menu bar items that are currently pushed into
+    /// macOS 27's native `«` overflow (i.e. not actively drawn in a non-overlapping
+    /// `MenuBarAgent` container on `displayID`).
+    static func overflowBridgeItems(on displayID: CGDirectDisplayID) -> [MenuBarItem] {
+        operationLock.lock()
+        defer { operationLock.unlock() }
+
+        guard AXHelpers.isProcessTrusted() else {
+            return []
+        }
+
+        let displayBounds = CGDisplayBounds(displayID)
+        var rawItems = [RawItem]()
+        let menuBarFrames = AXHelpers.performOnMain {
+            NSScreen.screens.map { screen in
+                let display = CGDisplayBounds(screen.displayID)
+                return CGRect(x: display.minX, y: display.minY, width: display.width, height: maxItemHeight)
+            }
+        }
+
+        for runningApp in NSWorkspace.shared.runningApplications where isExternalApp(runningApp) {
+            rawItems.append(contentsOf: AXHelpers.performOnMain {
+                let items = Self.rawItems(
+                    from: runningApp,
+                    displayBounds: nil,
+                    menuBarFrames: menuBarFrames,
+                    includeSupplementaryMetadata: false,
+                    includingOffscreenItems: true
+                ).items
+                return MacOS27ApplicationLayout.inventory(items) { item in
+                    MacOS27ItemSnapshotGeometry.includes(
+                        frame: item.bounds,
+                        menuBarFrames: menuBarFrames,
+                        maxItemHeight: maxItemHeight,
+                        includingOffscreenItems: false
+                    )
+                }
+            })
+        }
+
+        return AXHelpers.performOnMain {
+            let geometry = agentGeometry()
+            let hostsOnDisplay = geometry.hostedItems.filter { host in
+                displayBounds.contains(CGPoint(x: host.frame.midX, y: host.frame.midY))
+            }
+            let items = assemble(rawItems, inventory: true)
+
+            var frameByTag = [MenuBarItemTag: CGRect]()
+            for item in items {
+                let owner = item.sourcePID ?? item.ownerPID
+                let candidates = hostsOnDisplay.filter { $0.owner == owner }
+                let raw = rawItems.filter {
+                    $0.ownerPID == owner && $0.namespace == item.tag.namespace && $0.identityTitle == item.tag.title
+                }.sorted { $0.bounds.minX < $1.bounds.minX }
+                guard raw.indices.contains(item.tag.instanceIndex) else { continue }
+                let element = raw[item.tag.instanceIndex].element
+                frameByTag[item.tag] = MacOS27HostedGeometry.frame(
+                    for: element,
+                    ownerItemCount: items.count(where: { ($0.sourcePID ?? $0.ownerPID) == owner }),
+                    containers: candidates.map { (element: $0.element, frame: $0.frame) }
+                ) { element, hosted in
+                    if CFEqual(hosted.element, element.element) { return true }
+                    guard let identifier = AXHelpers.identifier(for: element), !identifier.isEmpty else { return false }
+                    return AXHelpers.identifier(for: hosted) == identifier
+                }
+            }
+            let allFrames = Array(frameByTag.values)
+
+            var seenKeys = Set<String>()
+            var overflow = [MenuBarItem]()
+            for item in items {
+                guard !item.tag.isControlItem, !item.tag.isSystemClone else {
+                    continue
+                }
+                let isActivelyDrawn: Bool
+                if let frame = frameByTag[item.tag] {
+                    let overlapsOverflow = geometry.overflowFrames.contains { $0.intersects(frame) }
+                    let overlapsOther = allFrames.contains { other in
+                        other != frame && other.intersection(frame).width > 6
+                    }
+                    isActivelyDrawn = !overlapsOverflow && !overlapsOther
+                } else {
+                    isActivelyDrawn = false
+                }
+                guard !isActivelyDrawn else {
+                    continue
+                }
+                let dedupeKey = "\(item.ownerPID):\(item.tag.namespace):\(item.tag.title):\(item.tag.instanceIndex)"
+                if seenKeys.insert(dedupeKey).inserted {
+                    overflow.append(
+                        MenuBarItem(
+                            tag: item.tag,
+                            windowID: item.windowID,
+                            ownerPID: item.ownerPID,
+                            sourcePID: item.sourcePID,
+                            bounds: item.bounds,
+                            title: item.title,
+                            accessibilityHelp: item.accessibilityHelp,
+                            accessibilityValue: item.accessibilityValue,
+                            isOnScreen: false
+                        )
+                    )
+                }
+            }
+            return overflow
+        }
+    }
+
     private static func isExternalApp(_ app: NSRunningApplication) -> Bool {
         guard let bundle = app.bundleIdentifier else { return false }
         return bundle != Constants.bundleIdentifier && !bundle.hasPrefix("com.apple.")

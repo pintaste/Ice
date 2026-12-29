@@ -93,8 +93,7 @@ final class NotchOverflowBarPanel: NSPanel {
                 .map { _ in () }
         )
 
-        Publishers.Merge3(
-            sectionStates,
+        Publishers.Merge(
             settingsChanges,
             appState.itemManager.$itemCache.map { _ in () }
         )
@@ -103,6 +102,19 @@ final class NotchOverflowBarPanel: NSPanel {
             self?.scheduleRefresh()
         }
         .store(in: &c)
+
+        // After toggling a section on macOS 27, wait for MenuBarAgent's ~400ms
+        // overflow animation to settle before scanning which items remain in `«`.
+        sectionStates
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in
+                if #available(macOS 27.0, *) {
+                    self?.scheduleRefresh(initialDelayMs: 500)
+                } else {
+                    self?.scheduleRefresh(initialDelayMs: 30)
+                }
+            }
+            .store(in: &c)
 
         environmentChanges
             .receive(on: DispatchQueue.main)
@@ -148,7 +160,7 @@ final class NotchOverflowBarPanel: NSPanel {
             guard !Task.isCancelled else {
                 return
             }
-            self?.refreshNow()
+            await self?.refreshNow()
         }
     }
 
@@ -161,12 +173,26 @@ final class NotchOverflowBarPanel: NSPanel {
         }
     }
 
-    private func computeOverflowItems(on screen: NSScreen, appState: AppState) -> [MenuBarItem] {
+    private func computeOverflowItems(on screen: NSScreen, appState: AppState) async -> [MenuBarItem] {
         let menuBarManager = appState.menuBarManager
+        let hiddenIsExpanded = menuBarManager.section(withName: .hidden)?.isHidden == false
+
+        if #available(macOS 27.0, *) {
+            // Only bridge overflow items when the hidden section is expanded
+            // (so intentionally concealed items are never leaked while hidden).
+            guard hiddenIsExpanded else {
+                return []
+            }
+            let displayID = screen.displayID
+            return await Task.detached(priority: .userInitiated) {
+                MacOS27MenuBarItemProvider.overflowBridgeItems(on: displayID)
+            }.value
+        }
+
         let cache = appState.itemManager.itemCache
 
         var activeSections: [MenuBarSection.Name] = [.visible]
-        if menuBarManager.section(withName: .hidden)?.isHidden == false {
+        if hiddenIsExpanded {
             activeSections.append(.hidden)
         }
         if
@@ -186,16 +212,7 @@ final class NotchOverflowBarPanel: NSPanel {
         var seen = Set<MenuBarItemTag>()
         var overflow = [MenuBarItem]()
 
-        if #available(macOS 27.0, *) {
-            // On macOS 27, MenuBarAgent moves items that cannot fit right of
-            // the notch into its native overflow control; MacOS27MenuBarItemProvider
-            // marks those items with `isOnScreen == false`.
-            for item in candidates where !item.isOnScreen {
-                if seen.insert(item.tag).inserted {
-                    overflow.append(item)
-                }
-            }
-        } else if let rightArea = screen.auxiliaryTopRightArea {
+        if let rightArea = screen.auxiliaryTopRightArea {
             let notchRightEdge = rightArea.minX
             for item in candidates {
                 let occludedByNotch = !item.isOnScreen || item.bounds.minX < notchRightEdge - 1
@@ -208,7 +225,7 @@ final class NotchOverflowBarPanel: NSPanel {
         return overflow
     }
 
-    private func refreshNow() {
+    private func refreshNow() async {
         guard let appState else {
             hidePanel()
             return
@@ -229,7 +246,10 @@ final class NotchOverflowBarPanel: NSPanel {
             return
         }
 
-        let overflowItems = computeOverflowItems(on: screen, appState: appState)
+        let overflowItems = await computeOverflowItems(on: screen, appState: appState)
+        guard !Task.isCancelled else {
+            return
+        }
         guard !overflowItems.isEmpty else {
             hidePanel()
             return
