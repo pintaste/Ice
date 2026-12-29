@@ -31,6 +31,20 @@ final class AppState: ObservableObject {
     /// Automatically expands the hidden section on wide displays.
     let menuBarAutoExpander = MenuBarAutoExpander()
 
+    /// Backing storage for the macOS 27 Protection Override indicator hider.
+    private var protectionIndicatorHiderStorage: AnyObject?
+
+    /// Hides the macOS 27.3+ Protection Override Live Activity pill and fallback icon.
+    @available(macOS 27.0, *)
+    var protectionIndicatorHider: MacOS27ProtectionIndicatorHider {
+        if let existing = protectionIndicatorHiderStorage as? MacOS27ProtectionIndicatorHider {
+            return existing
+        }
+        let created = MacOS27ProtectionIndicatorHider()
+        protectionIndicatorHiderStorage = created
+        return created
+    }
+
     /// Manager for the menu bar's appearance.
     let appearanceManager = MenuBarAppearanceManager()
 
@@ -75,6 +89,9 @@ final class AppState: ObservableObject {
         hidEventManager.performSetup(with: self)
         await itemManager.performSetup(with: self)
         menuBarAutoExpander.performSetup(with: self)
+        if #available(macOS 27.0, *) {
+            protectionIndicatorHider.performSetup(with: self)
+        }
         imageCache.performSetup(with: self)
         updatesManager.performSetup(with: self)
         userNotificationManager.performSetup(with: self)

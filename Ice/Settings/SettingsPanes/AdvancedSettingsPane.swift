@@ -43,6 +43,11 @@ struct AdvancedSettingsPane: View {
                 }
                 wideScreenAutoExpandOptions
             }
+            if #available(macOS 27.0, *) {
+                IceSection("Protection Override Indicator") {
+                    protectionOverrideOptions
+                }
+            }
             if #unavailable(macOS 27.0) {
                 IceSection("Other") {
                     hideApplicationMenus
@@ -63,6 +68,30 @@ struct AdvancedSettingsPane: View {
             "Enable the always-hidden section",
             isOn: $settings.enableAlwaysHiddenSection
         )
+    }
+
+    @available(macOS 27.0, *)
+    @ViewBuilder
+    private var protectionOverrideOptions: some View {
+        IcePicker("Hide Live Activity pill", selection: $settings.protectionOverridePillMode) {
+            ForEach(ProtectionOverridePillMode.allCases) { mode in
+                Text(mode.localized).tag(mode)
+            }
+        }
+        .annotation("Hide the macOS 27.3+ Protection Override Live Activity capsule for Ice only or for all apps.")
+
+        Toggle(
+            "Hide fallback menu bar icon",
+            isOn: $settings.hideProtectionOverrideFallbackIcon
+        )
+        .annotation("Hide the system AXVisualSupportAgent fallback icon without disabling SIP. Turning this off restores original system settings.")
+
+        if settings.protectionOverridePillMode != .off || settings.hideProtectionOverrideFallbackIcon {
+            ProtectionIndicatorStatusRow(
+                hider: appState.protectionIndicatorHider,
+                settings: settings
+            )
+        }
     }
 
     @ViewBuilder
@@ -199,6 +228,54 @@ struct AdvancedSettingsPane: View {
                 Text(permission.title)
             }
             .frame(height: 22)
+        }
+    }
+}
+
+// MARK: - ProtectionIndicatorStatusRow
+
+@available(macOS 27.0, *)
+private struct ProtectionIndicatorStatusRow: View {
+    @ObservedObject var hider: MacOS27ProtectionIndicatorHider
+    @ObservedObject var settings: AdvancedSettings
+
+    private var needsAccess: Bool {
+        hider.needsUniversalAccessWrite || hider.needsControlCenterAccess
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            LabeledContent {
+                HStack(spacing: 8) {
+                    if needsAccess {
+                        Button("Grant Settings File Access…") {
+                            hider.requestRequiredFileAccess()
+                        }
+                    } else {
+                        Label {
+                            Text("Settings Access Granted")
+                        } icon: {
+                            Image(systemName: "checkmark.circle")
+                                .foregroundStyle(.green)
+                        }
+                    }
+                    Button("Reapply") {
+                        hider.reapplyNow()
+                    }
+                }
+            } label: {
+                Text("Preferences Access")
+            }
+            .frame(height: 22)
+
+            if let message = hider.statusMessage {
+                Text(message)
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+            }
+        }
+        .onAppear {
+            hider.refreshAccessStatus()
         }
     }
 }

@@ -165,6 +165,8 @@ extension Defaults {
         case hideAppsWithoutOverflow = "HideAppsWithoutOverflow"
         case showHiddenSectionWhenWidthGreaterThanEnabled = "ShowHiddenSectionWhenWidthGreaterThanEnabled"
         case showHiddenSectionWhenWidthGreaterThan = "ShowHiddenSectionWhenWidthGreaterThan"
+        case protectionOverridePillMode = "ProtectionOverridePillMode"
+        case hideProtectionOverrideFallbackIcon = "HideProtectionOverrideFallbackIcon"
         case showAllSectionsOnUserDrag = "ShowAllSectionsOnUserDrag"
         case sectionDividerStyle = "SectionDividerStyle"
         case hideApplicationMenus = "HideApplicationMenus"

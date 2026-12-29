@@ -3877,6 +3877,346 @@
           }
         }
       }
+    },
+    "Protection Override Indicator": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Protection Override Indicator"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保护覆盖指示器"
+          }
+        }
+      }
+    },
+    "Hide Live Activity pill": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide Live Activity pill"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏保护覆盖大胶囊"
+          }
+        }
+      }
+    },
+    "Off": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭"
+          }
+        }
+      }
+    },
+    "Ice Only": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ice Only"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅隐藏 Ice"
+          }
+        }
+      }
+    },
+    "All Apps": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All Apps"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏所有应用"
+          }
+        }
+      }
+    },
+    "Hide the macOS 27.3+ Protection Override Live Activity capsule for Ice only or for all apps.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide the macOS 27.3+ Protection Override Live Activity capsule for Ice only or for all apps."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏 macOS 27.3+ 菜单栏中的保护覆盖大胶囊，可选择仅针对 Ice 或所有应用。"
+          }
+        }
+      }
+    },
+    "Hide fallback menu bar icon": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide fallback menu bar icon"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏回退小图标（叠层 + 光标）"
+          }
+        }
+      }
+    },
+    "Hide the system AXVisualSupportAgent fallback icon without disabling SIP. Turning this off restores original system settings.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide the system AXVisualSupportAgent fallback icon without disabling SIP. Turning this off restores original system settings."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无需关闭 SIP 即可隐藏系统 AXVisualSupportAgent 回退小图标；关闭此开关将自动恢复原始系统设置。"
+          }
+        }
+      }
+    },
+    "Preferences Access": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preferences Access"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "偏好设置访问权限"
+          }
+        }
+      }
+    },
+    "Grant Settings File Access…": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grant Settings File Access…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "授权偏好设置文件…"
+          }
+        }
+      }
+    },
+    "Settings Access Granted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings Access Granted"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已授权偏好设置访问"
+          }
+        }
+      }
+    },
+    "Reapply": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reapply"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即重新应用"
+          }
+        }
+      }
+    },
+    "Allow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许"
+          }
+        }
+      }
+    },
+    "Allow Ice to update com.apple.universalaccess.plist to hide the Protection Override Live Activity pill.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Ice to update com.apple.universalaccess.plist to hide the Protection Override Live Activity pill."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许 Ice 更新 com.apple.universalaccess.plist，以隐藏保护覆盖实时活动大胶囊。"
+          }
+        }
+      }
+    },
+    "Allow Ice to access Control Center’s Preferences folder to hide the fallback menu bar icon.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Ice to access Control Center’s Preferences folder to hide the fallback menu bar icon."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许 Ice 访问控制中心偏好设置目录，以隐藏系统回退小图标。"
+          }
+        }
+      }
+    },
+    "Allow Ice to access Control Center's Preferences folder to hide the fallback menu bar icon.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow Ice to access Control Center's Preferences folder to hide the fallback menu bar icon."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许 Ice 访问控制中心偏好设置目录，以隐藏系统回退小图标。"
+          }
+        }
+      }
+    },
+    "Please select the pre-opened target file or folder without navigating away.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Please select the pre-opened target file or folder without navigating away."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请直接点击允许以选择已定位好的目标文件或文件夹，不要切换到其他目录。"
+          }
+        }
+      }
+    },
+    "Grant access to com.apple.universalaccess.plist to hide the Live Activity pill.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grant access to com.apple.universalaccess.plist to hide the Live Activity pill."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先点击「授权偏好设置文件…」授予 com.apple.universalaccess.plist 访问权限。"
+          }
+        }
+      }
+    },
+    "Grant access to Control Center’s Preferences folder to hide the fallback icon.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grant access to Control Center’s Preferences folder to hide the fallback icon."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先点击「授权偏好设置文件…」授予控制中心偏好目录访问权限。"
+          }
+        }
+      }
+    },
+    "Grant access to Control Center's Preferences folder to hide the fallback icon.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grant access to Control Center's Preferences folder to hide the fallback icon."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先点击「授权偏好设置文件…」授予控制中心偏好目录访问权限。"
+          }
+        }
+      }
     }
   }
 }

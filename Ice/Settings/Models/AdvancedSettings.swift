@@ -25,6 +25,12 @@ final class AdvancedSettings: ObservableObject {
     /// Logical display width threshold (in points) for automatic expansion.
     @Published var showHiddenSectionWhenWidthGreaterThan: Double = 2000
 
+    /// Controls whether macOS 27.3+ Protection Override Live Activity pills are hidden.
+    @Published var protectionOverridePillMode: ProtectionOverridePillMode = .off
+
+    /// Whether to hide the macOS 27.3+ AXVisualSupportAgent fallback menu bar icon.
+    @Published var hideProtectionOverrideFallbackIcon = false
+
     /// A Boolean value that indicates whether to show all sections when
     /// the user is dragging items in the menu bar.
     @Published var showAllSectionsOnUserDrag = true
@@ -87,6 +93,15 @@ final class AdvancedSettings: ObservableObject {
             key: .showHiddenSectionWhenWidthGreaterThan,
             assign: &showHiddenSectionWhenWidthGreaterThan
         )
+        Defaults.ifPresent(
+            key: .hideProtectionOverrideFallbackIcon,
+            assign: &hideProtectionOverrideFallbackIcon
+        )
+        Defaults.ifPresent(key: .protectionOverridePillMode) { rawValue in
+            if let mode = ProtectionOverridePillMode(rawValue: rawValue) {
+                protectionOverridePillMode = mode
+            }
+        }
         Defaults.ifPresent(key: .showAllSectionsOnUserDrag, assign: &showAllSectionsOnUserDrag)
         Defaults.ifPresent(key: .hideApplicationMenus, assign: &hideApplicationMenus)
         Defaults.ifPresent(key: .enableSecondaryContextMenu, assign: &enableSecondaryContextMenu)
@@ -126,6 +141,22 @@ final class AdvancedSettings: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { width in
                 Defaults.set(width, forKey: .showHiddenSectionWhenWidthGreaterThan)
+            }
+            .store(in: &c)
+
+        $protectionOverridePillMode
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { mode in
+                Defaults.set(mode.rawValue, forKey: .protectionOverridePillMode)
+            }
+            .store(in: &c)
+
+        $hideProtectionOverrideFallbackIcon
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { hide in
+                Defaults.set(hide, forKey: .hideProtectionOverrideFallbackIcon)
             }
             .store(in: &c)
 
