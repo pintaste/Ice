@@ -7,24 +7,14 @@ import Cocoa
 import Foundation
 import OSLog
 
-/// Optional, process-scoped alternative to putting hidden apps in native overflow.
-///
-/// Primary backend (when Control Center Preferences access is granted): toggles
-/// `isAllowed` in `group.com.apple.controlcenter`'s `trackedApplications` list
-/// (the same per-app denylist backing System Settings > Menu Bar > Allow in the
-/// Menu Bar). This avoids collateral hiding of visible apps (e.g. ad-hoc apps in
-/// `~/Applications`), keeps Notification Center working, and eliminates `«`.
-///
-/// Fallback backend (when Control Center Preferences access is not granted):
-/// uses `MenuBarClientCore`'s `MBAssessmentModeAssertion`.
+/// Hides macOS 27 menu bar apps directly via Control Center's per-app
+/// `trackedApplications` allowlist (`isAllowed`), keeping hidden apps out of
+/// the system `«` overflow without blocking Notification Center or affecting
+/// visible apps. Automatically restores all modified entries on expand,
+/// disable, or app termination.
 @MainActor
 final class MacOS27AppHiding {
     private let logger = Logger(category: "MacOS27AppHiding")
-    private var assertion: NSObject?
-    private var pendingAssertion: NSObject?
-    private var requestedBundles: Set<String>?
-    private var generation: UInt = 0
-    private var activationTimeout: Task<Void, Never>?
     private var delayedSecondFlipTask: Task<Void, Never>?
     var onFailure: ((String) -> Void)?
 
@@ -39,23 +29,12 @@ final class MacOS27AppHiding {
             "/Library/Group Containers/group.com.apple.controlcenter/Library/Preferences/group.com.apple.controlcenter"
     }
 
-    private static let framework = dlopen(
-        "/System/Library/PrivateFrameworks/MenuBarClientCore.framework/MenuBarClientCore", RTLD_NOW
-    )
-    private static let initialize = NSSelectorFromString("initWithAllowedSystemItems:allowedBundleIdentifiers:")
-    private static let activate = NSSelectorFromString("activateWithConfiguration:completionHandler:")
-    private static let invalidate = NSSelectorFromString("invalidate")
-
     static var isAvailable: Bool {
-        if readTrackedArray(domainPath: controlCenterDomainPath) != nil {
-            return true
-        }
-        guard framework != nil,
-              let configuration = NSClassFromString("MBAssessmentModeConfiguration") as? NSObject.Type,
-              let assertion = NSClassFromString("MBAssessmentModeAssertion") as? NSObject.Type
-        else { return false }
-        return configuration.instancesRespond(to: initialize) &&
-            assertion.instancesRespond(to: activate) && assertion.instancesRespond(to: invalidate)
+        true
+    }
+
+    static var hasPreferencesAccess: Bool {
+        readTrackedArray(domainPath: controlCenterDomainPath) != nil
     }
 
     init() {
@@ -65,110 +44,25 @@ final class MacOS27AppHiding {
     }
 
     func release() {
-        generation &+= 1
-        activationTimeout?.cancel()
-        activationTimeout = nil
         delayedSecondFlipTask?.cancel()
         delayedSecondFlipTask = nil
-        pendingAssertion?.perform(Self.invalidate)
-        pendingAssertion = nil
-        assertion?.perform(Self.invalidate)
-        assertion = nil
-        requestedBundles = nil
         restoreControlCenterHiddenBundles()
     }
 
-    func hideApplications(_ hidden: Set<String>, running: Set<String>) {
+    func hideApplications(_ hidden: Set<String>, running _: Set<String>) {
         let sanitizedHidden = hidden.subtracting([Constants.bundleIdentifier])
 
-        // Prefer Control Center's native per-app allowlist (denylist semantics:
-        // only explicitly hidden apps are touched; visible apps like Odo, Ice's
-        // own toggle, and Notification Center are never affected).
-        if let entries = Self.readTrackedArray(domainPath: Self.controlCenterDomainPath) {
-            releaseAssessmentAssertionOnly()
-            applyControlCenterHiding(targetHidden: sanitizedHidden, currentEntries: entries)
-            return
-        }
-
-        // Fallback to MBAssessmentModeAssertion when Control Center Preferences
-        // access has not been granted yet.
-        guard !sanitizedHidden.isEmpty else {
-            release()
-            return
-        }
-        let allowed = running.subtracting(sanitizedHidden).union([Constants.bundleIdentifier])
-        guard requestedBundles != allowed else { return }
-        guard Self.framework != nil,
-              let configurationClass = NSClassFromString("MBAssessmentModeConfiguration") as? NSObject.Type,
-              let assertionClass = NSClassFromString("MBAssessmentModeAssertion") as? NSObject.Type
-        else {
-            release()
-            onFailure?("This macOS version does not provide the experimental app-hiding interface.")
-            return
-        }
-
-        generation &+= 1
-        let request = generation
-        activationTimeout?.cancel()
-        pendingAssertion?.perform(Self.invalidate)
-        pendingAssertion = nil
-        let systemItems = (0...255).map { NSNumber(value: $0) } as NSArray
-        guard let allocated = (configurationClass as AnyObject).perform(
-            NSSelectorFromString("alloc")
-        )?.takeUnretainedValue(), let configuration = allocated.perform(
-            Self.initialize, with: systemItems, with: allowed.sorted() as NSArray
-        )?.takeRetainedValue() else {
-            release()
-            onFailure?("macOS could not create the experimental menu bar configuration.")
-            return
-        }
-        let token = assertionClass.init()
-        pendingAssertion = token
-        requestedBundles = allowed
-        typealias Activate = @convention(c) (
-            AnyObject, Selector, AnyObject, @escaping @convention(block) (NSError?) -> Void
-        ) -> Void
-        let activate = unsafeBitCast(token.method(for: Self.activate), to: Activate.self)
-        activate(token, Self.activate, configuration) { [weak self] error in
-            Task { @MainActor in
-                guard let self, request == self.generation else {
-                    token.perform(Self.invalidate)
-                    return
-                }
-                self.pendingAssertion = nil
-                self.activationTimeout?.cancel()
-                self.activationTimeout = nil
-                if let error {
-                    token.perform(Self.invalidate)
-                    self.release()
-                    self.logger.error("App hiding failed: \(error.localizedDescription, privacy: .public)")
-                    self.onFailure?("macOS rejected experimental app hiding. All items have been released.")
-                    return
-                }
-                self.assertion?.perform(Self.invalidate)
-                self.assertion = token
-                self.logger.notice("Applied assessment-mode app hiding to \(sanitizedHidden.count) applications")
+        guard let entries = Self.readTrackedArray(domainPath: Self.controlCenterDomainPath) else {
+            if !sanitizedHidden.isEmpty {
+                onFailure?("Grant access to Control Center's Preferences folder in Advanced settings to hide apps without system « overflow.")
             }
+            return
         }
-        activationTimeout = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(5)) } catch { return }
-            guard let self, request == self.generation, self.pendingAssertion != nil else { return }
-            self.release()
-            self.onFailure?("macOS did not confirm experimental app hiding. All items have been released.")
-        }
+
+        applyControlCenterHiding(targetHidden: sanitizedHidden, currentEntries: entries)
     }
 
     // MARK: Control Center Allowlist Engine
-
-    private func releaseAssessmentAssertionOnly() {
-        activationTimeout?.cancel()
-        activationTimeout = nil
-        pendingAssertion?.perform(Self.invalidate)
-        pendingAssertion = nil
-        assertion?.perform(Self.invalidate)
-        assertion = nil
-        requestedBundles = nil
-    }
 
     private func applyControlCenterHiding(targetHidden: Set<String>, currentEntries: [Any]) {
         delayedSecondFlipTask?.cancel()

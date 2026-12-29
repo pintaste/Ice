@@ -28,13 +28,12 @@ struct AdvancedSettingsPane: View {
             IceSection("Menu Bar Sections") {
                 enableAlwaysHiddenSection
                 if #available(macOS 27.0, *) {
-                    Toggle("Hide apps without system overflow (experimental)", isOn: $settings.hideAppsWithoutOverflow)
-                        .disabled(!MacOS27AppHiding.isAvailable)
+                    Toggle("Hide apps without system overflow", isOn: $settings.hideAppsWithoutOverflow)
                         .annotation {
-                            Text("Uses a private macOS interface to hide all icons of an app together. Hidden apps stay out of the system « menu. System icons remain managed by macOS. Notification Center may be unavailable while items are hidden. Turn this off to restore normal system behavior.")
+                            Text("Uses macOS Control Center's per-app menu bar allowlist to hide only hidden-section apps. Eliminates the system « button, keeps Notification Center working, and automatically restores apps when expanded or quit.")
                         }
                     if let error = menuBarManager.experimentalHidingError {
-                        Text(error).foregroundStyle(.red)
+                        Text(LocalizedStringKey(error)).foregroundStyle(.orange)
                     }
                 }
                 if #unavailable(macOS 27.0) {
@@ -86,7 +85,10 @@ struct AdvancedSettingsPane: View {
         )
         .annotation("Hide the system AXVisualSupportAgent fallback icon without disabling SIP. Turning this off restores original system settings.")
 
-        if settings.protectionOverridePillMode != .off || settings.hideProtectionOverrideFallbackIcon {
+        if settings.protectionOverridePillMode != .off ||
+            settings.hideProtectionOverrideFallbackIcon ||
+            settings.hideAppsWithoutOverflow
+        {
             ProtectionIndicatorStatusRow(
                 hider: appState.protectionIndicatorHider,
                 settings: settings

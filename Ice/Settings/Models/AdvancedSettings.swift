@@ -15,8 +15,9 @@ final class AdvancedSettings: ObservableObject {
     /// is enabled.
     @Published var enableAlwaysHiddenSection = false
 
-    /// Uses a private, per-application visibility assertion on macOS 27.
-    @Published var hideAppsWithoutOverflow = false
+    /// Hides hidden-section apps directly via Control Center's per-app menu bar
+    /// allowlist on macOS 27 (no system `«` overflow, keeps Notification Center working).
+    @Published var hideAppsWithoutOverflow = true
 
     /// Whether to automatically expand the hidden section on displays whose
     /// logical width meets or exceeds ``showHiddenSectionWhenWidthGreaterThan``.

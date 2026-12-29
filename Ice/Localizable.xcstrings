@@ -4217,6 +4217,91 @@
           }
         }
       }
+    },
+    "Hide apps without system overflow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide apps without system overflow"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "直接隐藏应用（不触发系统 « 溢出）"
+          }
+        }
+      }
+    },
+    "Uses macOS Control Center’s per-app menu bar allowlist to hide only hidden-section apps. Eliminates the system « button, keeps Notification Center working, and automatically restores apps when expanded or quit.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uses macOS Control Center’s per-app menu bar allowlist to hide only hidden-section apps. Eliminates the system « button, keeps Notification Center working, and automatically restores apps when expanded or quit."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用 macOS 控制中心原生的应用菜单栏允许列表，仅隐藏「隐藏区」内的应用。彻底消除系统 « 溢出按钮，不影响通知中心，展开或退出 Ice 时自动恢复。"
+          }
+        }
+      }
+    },
+    "Uses macOS Control Center's per-app menu bar allowlist to hide only hidden-section apps. Eliminates the system « button, keeps Notification Center working, and automatically restores apps when expanded or quit.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uses macOS Control Center's per-app menu bar allowlist to hide only hidden-section apps. Eliminates the system « button, keeps Notification Center working, and automatically restores apps when expanded or quit."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用 macOS 控制中心原生的应用菜单栏允许列表，仅隐藏「隐藏区」内的应用。彻底消除系统 « 溢出按钮，不影响通知中心，展开或退出 Ice 时自动恢复。"
+          }
+        }
+      }
+    },
+    "Grant access to Control Center’s Preferences folder in Advanced settings to hide apps without system « overflow.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grant access to Control Center’s Preferences folder in Advanced settings to hide apps without system « overflow."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在高级设置中点击「授权偏好设置文件…」授予控制中心偏好目录访问权限，以启用无 « 溢出隐藏。"
+          }
+        }
+      }
+    },
+    "Grant access to Control Center's Preferences folder in Advanced settings to hide apps without system « overflow.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grant access to Control Center's Preferences folder in Advanced settings to hide apps without system « overflow."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在高级设置中点击「授权偏好设置文件…」授予控制中心偏好目录访问权限，以启用无 « 溢出隐藏。"
+          }
+        }
+      }
     }
   }
 }

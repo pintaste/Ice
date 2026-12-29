@@ -107,7 +107,6 @@ final class MenuBarManager: ObservableObject {
         macOS27Controller.usesAppHiding = appState.settings.advanced.hideAppsWithoutOverflow
         appHiding.onFailure = { [weak self] message in
             self?.experimentalHidingError = message
-            self?.appState?.settings.advanced.hideAppsWithoutOverflow = false
         }
         macOS27Controller.onEditingChanged = { [weak self] in
             self?.verifiedNativeBoundaryDisplayID = nil
