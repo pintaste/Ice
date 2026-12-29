@@ -43,6 +43,9 @@ final class MenuBarManager: ObservableObject {
     /// The panel that contains the Ice Bar interface.
     let iceBarPanel = IceBarPanel()
 
+    /// The panel that bridges notch-overflow items to the left of the notch.
+    let notchOverflowBarPanel = NotchOverflowBarPanel()
+
     /// The panel that contains the menu bar search interface.
     let searchPanel = MenuBarSearchPanel()
 
@@ -109,6 +112,7 @@ final class MenuBarManager: ObservableObject {
         }
         configureCancellables()
         iceBarPanel.performSetup(with: appState)
+        notchOverflowBarPanel.performSetup(with: appState)
         searchPanel.performSetup(with: appState)
         appearanceEditorPanel.performSetup(with: appState)
         for section in sections {
@@ -137,9 +141,10 @@ final class MenuBarManager: ObservableObject {
         // With the Ice Bar, hidden items stay concealed in the menu bar while
         // the bar displays them, except while one is being clicked.
         let usesIceBar = appState.settings.general.useIceBar
-        let hideHidden = usesIceBar
-            ? iceBarRevealDepth == 0
-            : section(withName: .hidden)?.isHidden == true
+        let isForcedWide = section(withName: .hidden)?.isForcedShownByWideScreen == true
+        let hideHidden = isForcedWide
+            ? false
+            : (usesIceBar ? iceBarRevealDepth == 0 : section(withName: .hidden)?.isHidden == true)
         let hideAlwaysHidden = !usesIceBar && !hideHidden && !cache[.alwaysHidden].isEmpty &&
             section(withName: .alwaysHidden)?.isEnabled == true &&
             section(withName: .alwaysHidden)?.isHidden == true

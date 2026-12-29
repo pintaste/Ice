@@ -404,17 +404,21 @@ private struct IceBarContentView: View {
     }
 
     var body: some View {
-        if #available(macOS 26.0, *) {
-            glassBody
-        } else {
-            menuBarStyleBody
+        Group {
+            if #available(macOS 26.0, *) {
+                glassBody
+            } else {
+                menuBarStyleBody
+            }
         }
+        .environment(\.locale, appState.settings.general.language.locale)
     }
 
     /// A dark Liquid Glass bar. Monochrome glyphs are templates, so they draw
     /// in the white foreground style.
     @available(macOS 26.0, *)
     private var glassBody: some View {
+        #if compiler(>=6.2)
         content
             .frame(height: contentHeight)
             .padding(.horizontal, horizontalPadding)
@@ -430,6 +434,31 @@ private struct IceBarContentView: View {
             .frame(maxWidth: screen.frame.width)
             .fixedSize()
             .onFrameChange(update: $frame)
+        #else
+        content
+            .frame(height: contentHeight)
+            .padding(.horizontal, horizontalPadding)
+            .padding(.vertical, verticalPadding)
+            .foregroundStyle(.white)
+            .background {
+                clipShape
+                    .fill(.ultraThinMaterial)
+                    .overlay {
+                        clipShape.fill(glassTintFill)
+                    }
+            }
+            .clipShape(clipShape)
+            .overlay {
+                clipShape
+                    .strokeBorder(.white.opacity(0.16), lineWidth: 0.75)
+            }
+            .shadow(color: .black.opacity(0.32), radius: 6, y: 2)
+            .environment(\.colorScheme, .dark)
+            .padding(5)
+            .frame(maxWidth: screen.frame.width)
+            .fixedSize()
+            .onFrameChange(update: $frame)
+        #endif
     }
 
     private var menuBarStyleBody: some View {

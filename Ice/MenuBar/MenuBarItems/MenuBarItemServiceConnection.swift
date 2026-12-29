@@ -111,9 +111,11 @@ extension MenuBarItemService {
                 // identifier and would silently reject our own helper service
                 // — making the Menu Bar Layout pane spin forever on
                 // "Loading menu bar items…" (upstream issues #744 and #891).
+                #if compiler(>=6.2)
                 if MenuBarItemService.ownTeamIdentifier() != nil {
                     session.setPeerRequirement(.isFromSameTeam())
                 }
+                #endif
                 session.setTargetQueue(queue)
                 try session.activate()
                 self.session = session

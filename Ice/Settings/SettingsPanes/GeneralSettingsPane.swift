@@ -63,6 +63,17 @@ struct GeneralSettingsPane: View {
     @ViewBuilder
     private var appOptions: some View {
         LaunchAtLogin.Toggle()
+        languagePicker
+    }
+
+    @ViewBuilder
+    private var languagePicker: some View {
+        IcePicker("Language", selection: $settings.language) {
+            ForEach(AppLanguage.allCases) { language in
+                Text(language.displayName).tag(language)
+            }
+        }
+        .annotation("Choose the display language for Ice's interface.")
     }
 
     // MARK: Ice Icon Options
@@ -186,7 +197,18 @@ struct GeneralSettingsPane: View {
             } else {
                 iceBarBackgroundOpacitySlider
             }
+        } else {
+            bridgeNotchOverflowToLeftMenuBar
         }
+    }
+
+    @ViewBuilder
+    private var bridgeNotchOverflowToLeftMenuBar: some View {
+        Toggle(
+            "Show notch-overflow icons to the left of the notch",
+            isOn: $settings.bridgeNotchOverflowToLeftMenuBar
+        )
+        .annotation("Display icons pushed past the notch in the empty menu bar area on the left.")
     }
 
     @ViewBuilder

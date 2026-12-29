@@ -47,11 +47,15 @@ final class Listener {
     /// same team identifier as the service process.
     @available(macOS 26.0, *)
     private func uncheckedActivateWithSameTeamRequirement() throws {
+        #if compiler(>=6.2)
         listener = try XPCListener(service: name, requirement: .isFromSameTeam()) { [weak self] request in
             request.accept { message in
                 self?.handleMessage(message)
             }
         }
+        #else
+        try uncheckedActivate()
+        #endif
     }
 
     /// Activates the listener without checking if it is already active.

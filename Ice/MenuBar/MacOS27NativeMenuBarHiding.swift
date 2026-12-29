@@ -18,9 +18,19 @@ final class MacOS27NativeMenuBarHiding {
 
     private var spacers = [MenuBarSection.Name: Spacer]()
 
+    #if compiler(>=6.2)
     isolated deinit {
         removeAll()
     }
+    #else
+    deinit {
+        if Thread.isMainThread {
+            MainActor.assumeIsolated {
+                removeAll()
+            }
+        }
+    }
+    #endif
 
     /// A short description of a section's spacer, for logging.
     func debugDescription(for section: MenuBarSection.Name) -> String {

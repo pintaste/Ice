@@ -28,6 +28,9 @@ final class AppState: ObservableObject {
     /// Manager for the state of the menu bar.
     let menuBarManager = MenuBarManager()
 
+    /// Automatically expands the hidden section on wide displays.
+    let menuBarAutoExpander = MenuBarAutoExpander()
+
     /// Manager for the menu bar's appearance.
     let appearanceManager = MenuBarAppearanceManager()
 
@@ -71,6 +74,7 @@ final class AppState: ObservableObject {
         appearanceManager.performSetup(with: self)
         hidEventManager.performSetup(with: self)
         await itemManager.performSetup(with: self)
+        menuBarAutoExpander.performSetup(with: self)
         imageCache.performSetup(with: self)
         updatesManager.performSetup(with: self)
         userNotificationManager.performSetup(with: self)

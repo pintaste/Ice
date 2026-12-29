@@ -97,7 +97,7 @@ extension CGImage {
                     bitsPerComponent: 8,
                     bytesPerRow: 0,
                     space: CGColorSpaceCreateDeviceGray(),
-                    bitmapInfo: CGBitmapInfo(alpha: .alphaOnly)
+                    bitmapInfo: CGImageAlphaInfo.alphaOnly.rawValue
                 ),
                 let data = cgContext.data,
                 let zeroByteBlock = calloc(image.width, MemoryLayout<UInt8>.size)

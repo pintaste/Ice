@@ -109,6 +109,7 @@ extension Hotkey {
 }
 
 // MARK: Hotkey: Equatable
+#if compiler(>=6.2)
 extension Hotkey: @MainActor Equatable {
     static func == (lhs: Hotkey, rhs: Hotkey) -> Bool {
         lhs.keyCombination == rhs.keyCombination &&
@@ -123,3 +124,23 @@ extension Hotkey: @MainActor Hashable {
         hasher.combine(action)
     }
 }
+#else
+extension Hotkey: Equatable {
+    nonisolated static func == (lhs: Hotkey, rhs: Hotkey) -> Bool {
+        MainActor.assumeIsolated {
+            lhs.keyCombination == rhs.keyCombination &&
+            lhs.action == rhs.action
+        }
+    }
+}
+
+// MARK: Hotkey: Hashable
+extension Hotkey: Hashable {
+    nonisolated func hash(into hasher: inout Hasher) {
+        MainActor.assumeIsolated {
+            hasher.combine(keyCombination)
+            hasher.combine(action)
+        }
+    }
+}
+#endif

@@ -127,5 +127,6 @@ private struct MenuBarAppearanceEditorContentView: View {
             location: .panel
         )
         .environmentObject(appState)
+        .environment(\.locale, appState.settings.general.language.locale)
     }
 }

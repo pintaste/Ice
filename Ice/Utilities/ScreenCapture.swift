@@ -165,6 +165,7 @@ enum ScreenCapture {
         // which captures a blurry 1x image. Use the mode's backing pixels.
         let pixelWidth = CGDisplayCopyDisplayMode(displayID)?.pixelWidth ?? CGDisplayPixelsWide(displayID)
         let scale = max(1, CGFloat(pixelWidth) / displayFrame.width)
+        #if compiler(>=6.2)
         let configuration = SCScreenshotConfiguration()
         configuration.showsCursor = false
         configuration.dynamicRange = .sdr
@@ -185,6 +186,37 @@ enum ScreenCapture {
         } catch {
             return nil
         }
+        #else
+        do {
+            let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+            guard let display = content.displays.first(where: { $0.displayID == displayID }) else {
+                return nil
+            }
+            let filter = SCContentFilter(display: display, excludingWindows: [])
+            let configuration = SCStreamConfiguration()
+            configuration.sourceRect = CGRect(
+                x: 0,
+                y: 0,
+                width: stripFrame.width,
+                height: stripFrame.height
+            )
+            configuration.width = max(1, Int((stripFrame.width * scale).rounded()))
+            configuration.height = max(1, Int((stripFrame.height * scale).rounded()))
+            configuration.showsCursor = false
+            configuration.captureResolution = .best
+            let image = try await SCScreenshotManager.captureImage(
+                contentFilter: filter,
+                configuration: configuration
+            )
+            return MenuBarCapture(
+                image: image,
+                windowFrame: stripFrame,
+                scale: CGFloat(image.width) / stripFrame.width
+            )
+        } catch {
+            return nil
+        }
+        #endif
     }
 }
 

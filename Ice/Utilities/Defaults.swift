@@ -138,10 +138,12 @@ enum Defaults {
 extension Defaults {
     enum Key: String {
         // MARK: General Settings
+        case appLanguage = "AppLanguage"
         case showIceIcon = "ShowIceIcon"
         case iceIcon = "IceIcon"
         case customIceIconIsTemplate = "CustomIceIconIsTemplate"
         case useIceBar = "UseIceBar"
+        case bridgeNotchOverflowToLeftMenuBar = "BridgeNotchOverflowToLeftMenuBar"
         case iceBarLocation = "IceBarLocation"
         case iceBarBackgroundOpacity = "IceBarBackgroundOpacity"
         case iceBarItemSpacing = "IceBarItemSpacing"
@@ -161,6 +163,8 @@ extension Defaults {
         // MARK: Advanced Settings
         case enableAlwaysHiddenSection = "EnableAlwaysHiddenSection"
         case hideAppsWithoutOverflow = "HideAppsWithoutOverflow"
+        case showHiddenSectionWhenWidthGreaterThanEnabled = "ShowHiddenSectionWhenWidthGreaterThanEnabled"
+        case showHiddenSectionWhenWidthGreaterThan = "ShowHiddenSectionWhenWidthGreaterThan"
         case showAllSectionsOnUserDrag = "ShowAllSectionsOnUserDrag"
         case sectionDividerStyle = "SectionDividerStyle"
         case hideApplicationMenus = "HideApplicationMenus"

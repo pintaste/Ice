@@ -41,6 +41,7 @@ struct AdvancedSettingsPane: View {
                     showAllSectionsOnUserDrag
                     sectionDividerStyle
                 }
+                wideScreenAutoExpandOptions
             }
             if #unavailable(macOS 27.0) {
                 IceSection("Other") {
@@ -62,6 +63,29 @@ struct AdvancedSettingsPane: View {
             "Enable the always-hidden section",
             isOn: $settings.enableAlwaysHiddenSection
         )
+    }
+
+    @ViewBuilder
+    private var wideScreenAutoExpandOptions: some View {
+        Toggle(
+            "Automatically expand hidden items on wide displays",
+            isOn: $settings.showHiddenSectionWhenWidthGreaterThanEnabled
+        )
+        .annotation("Keep the hidden section expanded when the active display width meets the threshold.")
+
+        if settings.showHiddenSectionWhenWidthGreaterThanEnabled {
+            LabeledContent {
+                IceSlider(
+                    LocalizedStringKey("\(Int(settings.showHiddenSectionWhenWidthGreaterThan)) pt"),
+                    value: $settings.showHiddenSectionWhenWidthGreaterThan,
+                    in: 1200...4000,
+                    step: 50
+                )
+            } label: {
+                Text("Minimum display width")
+            }
+            .annotation("Logical display width (in points) above which hidden items expand automatically.")
+        }
     }
 
     @ViewBuilder

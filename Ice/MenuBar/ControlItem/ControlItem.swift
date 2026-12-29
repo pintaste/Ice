@@ -565,10 +565,11 @@ final class ControlItem {
             appState.settings.hotkeys.hotkey(withAction: action)
         }
 
+        let language = appState.settings.general.language
         let menu = NSMenu(title: "Ice")
 
         let settingsItem = NSMenuItem(
-            title: "Ice Settings…",
+            title: language.localized("Ice Settings…"),
             action: #selector(AppDelegate.openSettingsWindow),
             keyEquivalent: ","
         )
@@ -578,7 +579,7 @@ final class ControlItem {
         menu.addItem(.separator())
 
         let searchItem = NSMenuItem(
-            title: "Search Menu Bar Items",
+            title: language.localized("Search Menu Bar Items"),
             action: #selector(showSearchPanel),
             keyEquivalent: ""
         )
@@ -604,8 +605,9 @@ final class ControlItem {
             else {
                 continue
             }
+            let titleKey = "\(section.isHidden ? "Show" : "Hide") \(name.displayString) Section"
             let item = NSMenuItem(
-                title: "\(section.isHidden ? "Show" : "Hide") \(name.displayString) Section",
+                title: language.localized(titleKey),
                 action: #selector(toggleMenuBarSection),
                 keyEquivalent: ""
             )
@@ -624,7 +626,7 @@ final class ControlItem {
         menu.addItem(.separator())
 
         let checkForUpdatesItem = NSMenuItem(
-            title: "Check for Updates…",
+            title: language.localized("Check for Updates…"),
             action: #selector(checkForUpdates),
             keyEquivalent: ""
         )
@@ -634,7 +636,7 @@ final class ControlItem {
         menu.addItem(.separator())
 
         let quitItem = NSMenuItem(
-            title: "Quit Ice",
+            title: language.localized("Quit Ice"),
             action: #selector(NSApp.terminate),
             keyEquivalent: "q"
         )

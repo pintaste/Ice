@@ -12,6 +12,9 @@ import SwiftUI
 /// Model for the app's General settings.
 @MainActor
 final class GeneralSettings: ObservableObject {
+    /// The selected interface language.
+    @Published var language: AppLanguage = .system
+
     /// A Boolean value that indicates whether the Ice icon
     /// should be shown.
     @Published var showIceIcon = true
@@ -30,6 +33,10 @@ final class GeneralSettings: ObservableObject {
     /// A Boolean value that indicates whether to show hidden items
     /// in a separate bar below the menu bar.
     @Published var useIceBar = false
+
+    /// A Boolean value that indicates whether menu bar items overflowing
+    /// past the notch should be bridged to the left of the notch.
+    @Published var bridgeNotchOverflowToLeftMenuBar = true
 
     /// The location where the Ice Bar appears.
     @Published var iceBarLocation: IceBarLocation = .dynamic
@@ -101,6 +108,7 @@ final class GeneralSettings: ObservableObject {
         Defaults.ifPresent(key: .showIceIcon, assign: &showIceIcon)
         Defaults.ifPresent(key: .customIceIconIsTemplate, assign: &customIceIconIsTemplate)
         Defaults.ifPresent(key: .useIceBar, assign: &useIceBar)
+        Defaults.ifPresent(key: .bridgeNotchOverflowToLeftMenuBar, assign: &bridgeNotchOverflowToLeftMenuBar)
         Defaults.ifPresent(key: .showOnClick, assign: &showOnClick)
         Defaults.ifPresent(key: .showOnHover, assign: &showOnHover)
         Defaults.ifPresent(key: .showOnScroll, assign: &showOnScroll)
@@ -111,6 +119,13 @@ final class GeneralSettings: ObservableObject {
         Defaults.ifPresent(key: .iceBarBackgroundTransparency, assign: &iceBarBackgroundTransparency)
         Defaults.ifPresent(key: .autoRehide, assign: &autoRehide)
         Defaults.ifPresent(key: .rehideInterval, assign: &rehideInterval)
+
+        Defaults.ifPresent(key: .appLanguage) { rawValue in
+            if let appLanguage = AppLanguage(rawValue: rawValue) {
+                language = appLanguage
+            }
+        }
+        language.applyToUserDefaults()
 
         Defaults.ifPresent(key: .iceBarLocation) { rawValue in
             if let location = IceBarLocation(rawValue: rawValue) {
@@ -138,6 +153,15 @@ final class GeneralSettings: ObservableObject {
     /// Configures the internal observers for the model.
     private func configureCancellables() {
         var c = Set<AnyCancellable>()
+
+        $language
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { language in
+                Defaults.set(language.rawValue, forKey: .appLanguage)
+                language.applyToUserDefaults()
+            }
+            .store(in: &c)
 
         $showIceIcon
             .receive(on: DispatchQueue.main)
@@ -175,6 +199,13 @@ final class GeneralSettings: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { useIceBar in
                 Defaults.set(useIceBar, forKey: .useIceBar)
+            }
+            .store(in: &c)
+
+        $bridgeNotchOverflowToLeftMenuBar
+            .receive(on: DispatchQueue.main)
+            .sink { bridge in
+                Defaults.set(bridge, forKey: .bridgeNotchOverflowToLeftMenuBar)
             }
             .store(in: &c)
 

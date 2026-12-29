@@ -171,6 +171,7 @@ private final class MenuBarSearchHostingView: NSHostingView<AnyView> {
                 .environmentObject(appState.itemManager)
                 .environmentObject(appState.imageCache)
                 .environmentObject(model)
+                .environment(\.locale, appState.settings.general.language.locale)
                 .erasedToAnyView()
         )
     }

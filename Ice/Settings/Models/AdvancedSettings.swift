@@ -18,6 +18,13 @@ final class AdvancedSettings: ObservableObject {
     /// Uses a private, per-application visibility assertion on macOS 27.
     @Published var hideAppsWithoutOverflow = false
 
+    /// Whether to automatically expand the hidden section on displays whose
+    /// logical width meets or exceeds ``showHiddenSectionWhenWidthGreaterThan``.
+    @Published var showHiddenSectionWhenWidthGreaterThanEnabled = false
+
+    /// Logical display width threshold (in points) for automatic expansion.
+    @Published var showHiddenSectionWhenWidthGreaterThan: Double = 2000
+
     /// A Boolean value that indicates whether to show all sections when
     /// the user is dragging items in the menu bar.
     @Published var showAllSectionsOnUserDrag = true
@@ -72,6 +79,14 @@ final class AdvancedSettings: ObservableObject {
     private func loadInitialState() {
         Defaults.ifPresent(key: .enableAlwaysHiddenSection, assign: &enableAlwaysHiddenSection)
         Defaults.ifPresent(key: .hideAppsWithoutOverflow, assign: &hideAppsWithoutOverflow)
+        Defaults.ifPresent(
+            key: .showHiddenSectionWhenWidthGreaterThanEnabled,
+            assign: &showHiddenSectionWhenWidthGreaterThanEnabled
+        )
+        Defaults.ifPresent(
+            key: .showHiddenSectionWhenWidthGreaterThan,
+            assign: &showHiddenSectionWhenWidthGreaterThan
+        )
         Defaults.ifPresent(key: .showAllSectionsOnUserDrag, assign: &showAllSectionsOnUserDrag)
         Defaults.ifPresent(key: .hideApplicationMenus, assign: &hideApplicationMenus)
         Defaults.ifPresent(key: .enableSecondaryContextMenu, assign: &enableSecondaryContextMenu)
@@ -95,6 +110,22 @@ final class AdvancedSettings: ObservableObject {
             .sink { [weak self] enabled in
                 Defaults.set(enabled, forKey: .hideAppsWithoutOverflow)
                 self?.appState?.menuBarManager.syncNativeVisibility()
+            }
+            .store(in: &c)
+
+        $showHiddenSectionWhenWidthGreaterThanEnabled
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { enabled in
+                Defaults.set(enabled, forKey: .showHiddenSectionWhenWidthGreaterThanEnabled)
+            }
+            .store(in: &c)
+
+        $showHiddenSectionWhenWidthGreaterThan
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { width in
+                Defaults.set(width, forKey: .showHiddenSectionWhenWidthGreaterThan)
             }
             .store(in: &c)
 

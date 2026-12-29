@@ -119,6 +119,20 @@ final class MenuBarSection {
         }
     }
 
+    /// A Boolean value that indicates whether the section is forced open
+    /// because the active display meets the wide-screen auto-expand threshold.
+    var isForcedShownByWideScreen: Bool {
+        guard
+            name != .alwaysHidden,
+            let advanced = appState?.settings.advanced,
+            advanced.showHiddenSectionWhenWidthGreaterThanEnabled,
+            let screen = NSScreen.main
+        else {
+            return false
+        }
+        return screen.frame.width >= advanced.showHiddenSectionWhenWidthGreaterThan
+    }
+
     var canToggleVisibility: Bool {
         isEnabled
     }
@@ -171,7 +185,7 @@ final class MenuBarSection {
             return
         }
 
-        if useIceBar {
+        if useIceBar && !isForcedShownByWideScreen {
             // Make sure hidden and always-hidden control items are collapsed.
             // Still update the visible control item (Ice icon) state to show
             // its alternate icon.
@@ -221,12 +235,16 @@ final class MenuBarSection {
         }
 
         menuBarManager.syncNativeVisibility()
-        startRehideChecks()
+        if isForcedShownByWideScreen {
+            stopRehideChecks()
+        } else {
+            startRehideChecks()
+        }
     }
 
     /// Hides the section.
     func hide() {
-        guard let menuBarManager, canToggleVisibility, !isHidden else {
+        guard let menuBarManager, canToggleVisibility, !isHidden, !isForcedShownByWideScreen else {
             return
         }
 

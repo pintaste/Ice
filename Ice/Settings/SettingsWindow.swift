@@ -15,6 +15,8 @@ struct SettingsWindow: Scene {
     var body: some Scene {
         IceWindow(id: .settings) {
             SettingsView(navigationState: appState.navigationState)
+                .id(appState.settings.general.language.resolvedLanguageCode)
+                .environment(\.locale, appState.settings.general.language.locale)
                 .onWindowChange { window in
                     model.observeWindowToolbar(window)
                 }
