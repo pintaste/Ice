@@ -139,7 +139,10 @@ final class MacOS27ProtectionIndicatorHider: ObservableObject {
     // MARK: Access & Bookmarks
 
     var needsControlCenterAccess: Bool {
-        appState?.settings.advanced.hideProtectionOverrideFallbackIcon == true && !hasControlCenterAccess
+        let advanced = appState?.settings.advanced
+        let wantsCC = (advanced?.hideProtectionOverrideFallbackIcon == true) ||
+            (advanced?.hideAppsWithoutOverflow == true)
+        return wantsCC && !hasControlCenterAccess
     }
 
     var needsUniversalAccessWrite: Bool {
@@ -203,22 +206,25 @@ final class MacOS27ProtectionIndicatorHider: ObservableObject {
             }
         }
 
-        if advanced.hideProtectionOverrideFallbackIcon && !hasControlCenterAccess {
-            if requestAccess(
-                to: Self.controlCenterFolderURL,
-                isDirectory: true,
-                bookmarkKey: Self.controlCenterBookmarkKey,
-                message: appState?.settings.general.language.localized(
-                    "Allow Ice to access Control Center's Preferences folder to hide the fallback menu bar icon."
-                ) ?? "Allow Ice to access Control Center's Preferences folder."
-            ) {
-                grantedAny = true
+        if advanced.hideProtectionOverrideFallbackIcon || advanced.hideAppsWithoutOverflow {
+            if !hasControlCenterAccess {
+                if requestAccess(
+                    to: Self.controlCenterFolderURL,
+                    isDirectory: true,
+                    bookmarkKey: Self.controlCenterBookmarkKey,
+                    message: appState?.settings.general.language.localized(
+                        "Allow Ice to access Control Center's Preferences folder to hide the fallback menu bar icon."
+                    ) ?? "Allow Ice to access Control Center's Preferences folder."
+                ) {
+                    grantedAny = true
+                }
             }
         }
 
         if grantedAny {
             refreshAccessStatus()
             applyCurrentSettings(triggerFlip: true)
+            appState?.menuBarManager.syncNativeVisibility()
         }
     }
 

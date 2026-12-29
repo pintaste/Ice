@@ -77,6 +77,11 @@ final class AppState: ObservableObject {
         permissions.stopAllChecks()
 
         settings.performSetup(with: self)
+        if #available(macOS 27.0, *) {
+            // Restore security-scoped Control Center preferences bookmarks before
+            // MenuBarManager runs its initial visibility sync.
+            protectionIndicatorHider.performSetup(with: self)
+        }
         menuBarManager.performSetup(with: self)
 
         if #available(macOS 26.0, *) {
@@ -89,9 +94,6 @@ final class AppState: ObservableObject {
         hidEventManager.performSetup(with: self)
         await itemManager.performSetup(with: self)
         menuBarAutoExpander.performSetup(with: self)
-        if #available(macOS 27.0, *) {
-            protectionIndicatorHider.performSetup(with: self)
-        }
         imageCache.performSetup(with: self)
         updatesManager.performSetup(with: self)
         userNotificationManager.performSetup(with: self)

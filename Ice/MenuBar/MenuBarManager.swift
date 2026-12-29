@@ -127,6 +127,12 @@ final class MenuBarManager: ObservableObject {
         }
     }
 
+    /// Restores any apps concealed via Control Center allowlist or assessment
+    /// mode when Ice terminates, so no third-party app is left permanently hidden.
+    func releaseAppHidingOnTermination() {
+        appHiding.release()
+    }
+
     /// Applies only Ice-owned spacer state. Other status items receive native input.
     func syncNativeVisibility() {
         guard #available(macOS 27.0, *), let appState else { return }
