@@ -71,10 +71,20 @@ final class MacOS27AppHiding {
         let previouslyHidden = controlCenterHiddenBundles
         let toRestore = previouslyHidden.subtracting(targetHidden)
 
-        // Check whether anything actually needs changing.
+        // Check whether anything actually needs changing on disk.
         let needsHideWrite = targetHidden.contains { Self.permission(in: currentEntries, target: $0) != false }
         let needsRestoreWrite = !toRestore.isEmpty
-        guard needsHideWrite || needsRestoreWrite else {
+        if !needsHideWrite && !needsRestoreWrite {
+            // Still record targetHidden in managed state so a subsequent expand
+            // or quit reliably restores entries that were already false on disk.
+            if controlCenterHiddenBundles != targetHidden {
+                controlCenterHiddenBundles = targetHidden
+                if targetHidden.isEmpty {
+                    UserDefaults.standard.removeObject(forKey: Self.managedHiddenBundlesKey)
+                } else {
+                    UserDefaults.standard.set(Array(targetHidden).sorted(), forKey: Self.managedHiddenBundlesKey)
+                }
+            }
             return
         }
 

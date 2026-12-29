@@ -452,12 +452,25 @@ final class MacOS27ProtectionIndicatorHider: ObservableObject {
             lastObservedClientIDs = Self.extractClientIDs(from: uaDefaults.data(forKey: "DisplayInUseState"))
             displayInUseObserver = DisplayInUseStateKVOObserver(defaults: uaDefaults) { [weak self] stateData in
                 Task { @MainActor [weak self] in
-                    guard let self else { return }
-                    guard self.appState?.settings.advanced.protectionOverridePillMode == .allApps else { return }
+                    guard let self, let advanced = self.appState?.settings.advanced else { return }
                     let ids = Self.extractClientIDs(from: stateData)
+                    let previous = self.lastObservedClientIDs ?? []
+                    let current = ids ?? []
                     if let ids, ids == self.lastObservedClientIDs { return }
                     self.lastObservedClientIDs = ids
-                    self.applyCurrentSettings(triggerFlip: false)
+
+                    if advanced.protectionOverridePillMode == .allApps && !current.isEmpty {
+                        self.applyCurrentSettings(triggerFlip: false)
+                    }
+                    // When clients become active (empty -> non-empty, or a new
+                    // client appears), AXVisualSupportAgent creates a fresh
+                    // fallback icon and MenuBarAgent ignores any pre-existing
+                    // isAllowed=false until we perform a true -> false flip.
+                    if advanced.hideProtectionOverrideFallbackIcon && (!current.isEmpty || !previous.isEmpty) {
+                        if !current.isEmpty {
+                            self.scheduleFallbackIconFlip(delay: 0.7)
+                        }
+                    }
                 }
             }
         }

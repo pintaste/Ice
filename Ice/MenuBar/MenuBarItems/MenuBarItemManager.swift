@@ -129,16 +129,15 @@ final class MenuBarItemManager: ObservableObject {
                     return
                 }
                 if #available(macOS 27.0, *), let appState {
-                    // A complete accessibility walk blocks Ice's own interface
-                    // for as long as the slowest app takes to answer. Nothing
-                    // outside Layout and the Ice Bar shows the items, so don't
-                    // pay that while the user is in another settings pane.
+                    // On macOS 27, walking every running app's AXExtrasMenuBar
+                    // triggers the system "Accessing <App> and N more" privacy
+                    // indicator. Only run full AX scans while Layout or the Ice
+                    // Bar is actively visible; otherwise just sync visibility.
                     let navigation = appState.navigationState
-                    if
-                        navigation.isSettingsPresented,
-                        navigation.settingsNavigationIdentifier != .menuBarLayout,
-                        !navigation.isIceBarPresented
-                    {
+                    let isLayoutOpen = navigation.isSettingsPresented &&
+                        navigation.settingsNavigationIdentifier == .menuBarLayout
+                    if !isLayoutOpen && !navigation.isIceBarPresented {
+                        appState.menuBarManager.syncNativeVisibility()
                         return
                     }
                 }
