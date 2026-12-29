@@ -33,6 +33,9 @@ final class NotchOverflowBarPanel: NSPanel {
 
     private var refreshTask: Task<Void, Never>?
 
+    private var cachedAppMenuKey: (pid: pid_t, displayID: CGDirectDisplayID)?
+    private var cachedAppMenuMaxX: CGFloat?
+
     init() {
         super.init(
             contentRect: .zero,
@@ -130,14 +133,6 @@ final class NotchOverflowBarPanel: NSPanel {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 self?.scheduleRefresh(initialDelayMs: 50)
-            }
-            .store(in: &c)
-
-        // Lightweight metadata-only check (no screen capture) to catch dynamic-width status items.
-        Timer.publish(every: 2.0, on: .main, in: .default)
-            .autoconnect()
-            .sink { [weak self] _ in
-                self?.scheduleRefresh()
             }
             .store(in: &c)
 
@@ -248,7 +243,17 @@ final class NotchOverflowBarPanel: NSPanel {
         let originY = screen.frame.maxY - menuBarHeight
         let rightAnchorX = leftArea.maxX - 8
 
-        let appMenuMaxX = screen.getApplicationMenuFrame()?.maxX ?? min(leftArea.maxX - 120, 320)
+        let ownerPID = NSWorkspace.shared.menuBarOwningApplication?.processIdentifier ?? 0
+        let currentKey = (pid: ownerPID, displayID: screen.displayID)
+        let appMenuMaxX: CGFloat
+        if let cachedKey = cachedAppMenuKey, cachedKey == currentKey, let cached = cachedAppMenuMaxX {
+            appMenuMaxX = cached
+        } else {
+            let measured = screen.getApplicationMenuFrame()?.maxX ?? min(leftArea.maxX - 120, 320)
+            cachedAppMenuKey = currentKey
+            cachedAppMenuMaxX = measured
+            appMenuMaxX = measured
+        }
         let leftLimitX = max(leftArea.minX + 8, appMenuMaxX + 10)
         let availableWidth = max(0, rightAnchorX - leftLimitX)
 

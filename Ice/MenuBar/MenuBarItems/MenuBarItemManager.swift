@@ -84,14 +84,45 @@ final class MenuBarItemManager: ObservableObject {
     private func configureCancellables(with appState: AppState) {
         var c = Set<AnyCancellable>()
 
-        NSWorkspace.shared.publisher(for: \.runningApplications)
+        let runningAppsPublisher = NSWorkspace.shared.publisher(for: \.runningApplications)
             .delay(for: 0.25, scheduler: DispatchQueue.main)
             .handleEvents(receiveOutput: { [weak appState] applications in
                 if #available(macOS 27.0, *) {
                     appState?.menuBarManager.macOS27Controller.runningApplicationsChanged(applications)
                 }
             })
-            .discardMerge(Timer.publish(every: 5, on: .main, in: .default).autoconnect())
+            .map { applications in
+                Set(applications.map(\.processIdentifier))
+            }
+            .removeDuplicates()
+            .dropFirst()
+            .map { _ in () }
+
+        let periodicRefreshPublisher: AnyPublisher<Void, Never>
+        if #available(macOS 27.0, *) {
+            // On macOS 27, querying MenuBarAgent via Accessibility surfaces the
+            // system "Accessed MenuBarAgent" privacy banner. Only run the 5s
+            // live refresh while Layout or the Ice Bar is actively open; stay
+            // completely silent while idle.
+            periodicRefreshPublisher = Timer.publish(every: 5, on: .main, in: .default)
+                .autoconnect()
+                .compactMap { [weak appState] _ -> Void? in
+                    guard let navigation = appState?.navigationState else {
+                        return nil
+                    }
+                    let isLayoutOpen = navigation.isSettingsPresented &&
+                        navigation.settingsNavigationIdentifier == .menuBarLayout
+                    return (isLayoutOpen || navigation.isIceBarPresented) ? () : nil
+                }
+                .eraseToAnyPublisher()
+        } else {
+            periodicRefreshPublisher = Timer.publish(every: 5, on: .main, in: .default)
+                .autoconnect()
+                .map { _ in () }
+                .eraseToAnyPublisher()
+        }
+
+        Publishers.Merge(runningAppsPublisher, periodicRefreshPublisher)
             .debounce(for: 1, scheduler: DispatchQueue.main)
             .sink { [weak self, weak appState] in
                 guard let self else {
